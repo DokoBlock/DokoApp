@@ -10,7 +10,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#f3f5f2,#0c120f);--paper:light-dark(#fff,#151d19);--ink:light-dark(#14201a,#e7eee9);--mute:light-dark(#5d6b63,#93a39a);--line:light-dark(#d9e1db,#27342d);--felt:#0e4a36;--felt2:#0a3628;--red:#c8102e;--win:light-dark(#d4f0da,#1c472a);--lose:light-dark(#f8d6d3,#55221f);--off:light-dark(#e7e9e7,#222824);--hl:#7b3fe4;--cause:light-dark(#8a918d,#4b534f)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%}
+html{height:100%}body{min-height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -140,3 +140,9 @@ textarea.inp{min-height:160px;font:13px/1.4 ui-monospace,monospace}
 /* Hauptmenü: vier gleich große Knöpfe */
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:560px;margin:4px auto 8px}
 .tiles .btn{min-height:64px;padding:10px 8px;font-size:16px;line-height:1.2;text-align:center}
+
+/* Spielblock: Kopfzeile mit den Spielernamen bleibt beim Scrollen sichtbar */
+.tw.stick{overflow:visible}
+.blk thead th{position:sticky;top:var(--hdh,70px);z-index:2}
+/* Versionsangabe unten auf der Startseite */
+.ver{text-align:center;margin-top:28px;opacity:.75}
