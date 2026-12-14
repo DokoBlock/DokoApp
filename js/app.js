@@ -1,5 +1,5 @@
 /* Doppelkopf Block – App (Stand: aus dem Prototyp übernommen, ohne Datenbank) */
-const APP_VERSION='v18',APP_DATE='14.12.2026';   // bei jeder neuen Version anpassen (und VERSION in sw.js)
+const APP_VERSION='v19',APP_DATE='14.12.2026';   // bei jeder neuen Version anpassen (und VERSION in sw.js)
 {
 const KEY='doko-app-v1',KDIR='doko-dir',KSES='doko-session';
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
@@ -326,6 +326,31 @@ function bulkV(){head('Alte Blöcke importieren',bBack('home'));
   <div class="list" style="margin-top:12px">${(V.log||[]).map(l=>`<div class="item"><span>${esc(l)}</span></div>`).join('')}</div>`}
 function keepUF(){const g=id=>{const e=document.getElementById(id);return e?e.value:null};const n=g('un');if(n!=null)V.uf.name=n;V.uf.pw=g('up')??'';V.uf.pw2=g('up2')??''}
 
+
+/* ---------- Versionshistorie (neueste zuerst) ---------- */
+const HISTORY=[
+ ['v19','14.12.2026','Versionshistorie',['Neuer Menüpunkt „Versionshistorie“: zeigt, wann was dazugekommen ist.']],
+ ['v18','14.12.2026','Sortierung bei mehreren Blöcken',['Statistik, Bilanz und Chart über mehrere Blöcke: Spieler alphabetisch, Gäste (G) danach.']],
+ ['v17','14.12.2026','Auswertung über mehrere Blöcke',['„Spielblock öffnen“: Knöpfe Statistik, Bilanz und Chart für alle angezeigten Blöcke.','Statistik zusätzlich mit Spieltagen, Blöcken, Summe und Ø pro Block.','Chart mit einem Punkt pro Block.','Menüpunkt „Nutzer und Gruppen aktualisieren“ entfernt (lädt beim Start automatisch).']],
+ ['v15','14.12.2026','Mehrere Blöcke am Tag',['Ab dem zweiten Block einer Gruppe am selben Tag automatisch T1, T2, T3 …']],
+ ['v14','14.12.2026','Gesamtexport',['Admin: „Gesamtexport / Sicherung“ speichert alle Blöcke aller Gruppen in einer Datei.','Vorbereitung für den auf die Seite beschränkten Firebase-Schlüssel.']],
+ ['v13','14.12.2026','Sicherheitsrichtlinie',['Der Browser führt nur noch eigene Skripte aus und verbindet sich nur mit der eigenen Seite und Firebase.']],
+ ['v12','14.12.2026','Sicherheit beim Einlesen',['Eingelesene Dateien werden vollständig gesäubert (Schutz vor eingeschleustem Code).']],
+ ['v11','14.12.2026','Altdaten-Korrektur',['Import glättet verschachtelte Listen aus der alten App (z. B. Braut in zwei Blöcken von 2018).']],
+ ['v10','14.12.2026','Bedienung im Spielblock',['Spielernamen und Titelleiste bleiben beim Scrollen sichtbar.','„Spieler & Sitzplätze“: auch vorhandene Spieler umsetzen.','Menü schließt beim Sprung ins Hauptmenü.','Versionsangabe auf der Startseite.']],
+ ['v9','14.12.2026','Neues Hauptmenü',['Vier gleich große Knöpfe.','„Spielblock öffnen“ mit Suche über die Blöcke auf dem Gerät.']],
+ ['v8','14.12.2026','Zuverlässige Updates',['Neue Versionen werden frisch vom Server geladen.','Menü: „neueste Version laden“.']],
+ ['v7','14.12.2026','Suche repariert',['Suche in „Aus Datenbank laden“ funktioniert wieder.']],
+ ['v6','14.12.2026','Alle laden, mehr Speicher',['„Alle laden“ holt alle angezeigten Blöcke aus der Datenbank aufs Gerät.','Gerätespeicher auf IndexedDB umgestellt (viel mehr Platz).']],
+ ['v5','14.12.2026','Update-Hinweis',['Die App meldet neue Versionen selbst.','Versionsnummer im Menü.']],
+ ['v4','14.12.2026','Datenbank-Liste und Import',['Suche und Löschen (Admin) in „Aus Datenbank laden“.','Import überspringt unveränderte Blöcke und aktualisiert geänderte.']],
+ ['v3','14.12.2026','Import ganzer Gruppen',['Import einer Datei mit allen Blöcken einer Gruppe.','Doppelte Blöcke werden erkannt und übersprungen.']],
+ ['v2','14.12.2026','Anmeldung und Datenbank',['Anmeldung mit Name und Kennwort, Admin- und Spieler-Rechte.','Gruppen und Nutzer verwalten, Blöcke laden und hochladen.','Import und Export im Format der bisherigen App.','Offline nutzbar, als App auf dem Startbildschirm.']],
+ ['v1','14.12.2026','Erste Version',['Spielzettel, Spiel-Eingabe mit allen Ausfüllregeln, Statistik, Bilanz, Chart, Geber-Markierung.']]
+];
+function historyV(){head('Versionshistorie',bBack('home'));
+  return `<div class="list">${HISTORY.map(([v,d,t,items],i)=>`<div class="item hist${i===0?' on':''}"><div style="flex:1"><b>${esc(v)} · ${esc(t)}</b><small>${esc(d)}${i===0?' · aktuelle Version':''}</small><ul>${items.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div></div>`).join('')}</div>`}
+
 /* ---------- Dialoge ---------- */
 function sheet(html){document.getElementById('dlg').innerHTML=`<div class="ov" data-a="closeDlg"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`}
 const close=()=>document.getElementById('dlg').innerHTML='';
@@ -334,7 +359,7 @@ const close=()=>document.getElementById('dlg').innerHTML='';
 function render(){
   if(!SES&&V.view!=='login'&&V.view!=='setup')V={view:'login',setupNeeded:V.setupNeeded};
   const app=document.getElementById('app');
-  app.innerHTML=V.view==='home'?home():V.view==='pick'?pick():V.view==='block'?block():V.view==='game'?editor():V.view==='stats'?stats():V.view==='bilanz'?bilanz():V.view==='groups'?groupsV():V.view==='users'?usersV():V.view==='login'?loginV():V.view==='setup'?setupV():V.view==='pw'?pwV():V.view==='dbload'?dbloadV():V.view==='bulk'?bulkV():V.view==='local'?localV():V.view==='mstats'||V.view==='mbilanz'||V.view==='mchart'?multiV():V.view==='backup'?backupV():chart();
+  app.innerHTML=V.view==='home'?home():V.view==='pick'?pick():V.view==='block'?block():V.view==='game'?editor():V.view==='stats'?stats():V.view==='bilanz'?bilanz():V.view==='groups'?groupsV():V.view==='users'?usersV():V.view==='login'?loginV():V.view==='setup'?setupV():V.view==='pw'?pwV():V.view==='dbload'?dbloadV():V.view==='bulk'?bulkV():V.view==='local'?localV():V.view==='mstats'||V.view==='mbilanz'||V.view==='mchart'?multiV():V.view==='backup'?backupV():V.view==='history'?historyV():chart();
   const hd=document.getElementById('hd');if(hd)document.documentElement.style.setProperty('--hdh',hd.offsetHeight+'px');
   if(V.view==='chart'||V.view==='mchart')drawChart();
   if(V.view==='dbload'||V.view==='local')applyFilter();
@@ -473,6 +498,7 @@ const A={
       V.prog='';V.done=`${out.length} Blöcke (${groups.join(', ')}) als „${fn}“ gespeichert, ${(txt.length/1048576).toFixed(1)} MB${bad?'. '+bad+' Blöcke konnten nicht gelesen werden':''}.`})},
   toBulk(){V={view:'bulk',log:[]};close()},
   toPw(){V={view:'pw'};close()},
+  toHistory(){V={view:'history'};close()},
   toLogin(){V={view:'login',setupNeeded:V.setupNeeded}},
   toSetup(){V={view:'setup'}},
   login(){const n=val('ln'),p=document.getElementById('lp').value;V.ln=n;V.ok='';
@@ -525,7 +551,7 @@ const A={
     <button data-a="export">Block exportieren (JSON)</button>${SES&&SES.admin?'<button data-a="upload">In Datenbank hochladen</button>':''}<hr><button data-a="home">Hauptmenü</button></div>`);return 'keep'},
   menuHome(){const a=SES&&SES.admin;sheet(`<h2>Menü</h2><div class="menu">
     ${a?'<button data-a="toGroups">Gruppen (Admin)</button><button data-a="toUsers">Nutzer (Admin)</button><button data-a="toBulk">Alte Blöcke importieren (Admin)</button><button data-a="toBackup">Gesamtexport / Sicherung (Admin)</button><hr>':''}
-    <button data-a="toPw">Kennwort ändern</button><hr><button data-a="logout">Abmelden</button></div><p class="proto" style="text-align:center">Version ${typeof APP_VERSION!=='undefined'?APP_VERSION+' vom '+APP_DATE:''} · <a href="#" data-a="reloadApp">neueste Version laden</a></p>`);return 'keep'},
+    <button data-a="toHistory">Versionshistorie</button><button data-a="toPw">Kennwort ändern</button><hr><button data-a="logout">Abmelden</button></div><p class="proto" style="text-align:center">Version ${typeof APP_VERSION!=='undefined'?APP_VERSION+' vom '+APP_DATE:''} · <a href="#" data-a="reloadApp">neueste Version laden</a></p>`);return 'keep'},
   reloadApp(){close();sheet('<h2>Lade die neueste Version …</h2><p>Ihre Blöcke und Ihre Anmeldung bleiben erhalten.</p>');
     (async()=>{try{
       await Promise.all(['./','index.html','js/app.js','js/cloud.js','js/firebase-config.js','css/app.css','sw.js','manifest.webmanifest'].map(f=>fetch(f,{cache:'reload'}).catch(()=>{})));
