@@ -1,5 +1,5 @@
 /* Doppelkopf Block – App (Stand: aus dem Prototyp übernommen, ohne Datenbank) */
-const APP_VERSION='v17',APP_DATE='14.12.2026';   // bei jeder neuen Version anpassen (und VERSION in sw.js)
+const APP_VERSION='v18',APP_DATE='14.12.2026';   // bei jeder neuen Version anpassen (und VERSION in sw.js)
 {
 const KEY='doko-app-v1',KDIR='doko-dir',KSES='doko-session';
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
@@ -176,11 +176,12 @@ function editor(){
 function stats(){const b=blk();head('Statistik',bBack('toBlock'));return statsOf([b],title(b))}
 /* Blöcke für die Auswertung: chronologisch */
 const chrono=bs=>[...bs].sort((a,b)=>String(a.datum||a.date).localeCompare(String(b.datum||b.date))||String(a.suffix).localeCompare(String(b.suffix)));
-/* Spieler mehrerer Blöcke: wer am meisten gespielt hat, zuerst */
+/* Spieler mehrerer Blöcke: alphabetisch, Gäste (G) danach, ebenfalls alphabetisch */
 function playersOf(bs){if(bs.length===1)return bs[0].players.slice();const c={};
   bs.forEach(b=>b.games.forEach(g=>{if(!g.failed)[...g.fields.win,...g.fields.lose].forEach(n=>c[n]=(c[n]||0)+1)}));
   bs.forEach(b=>b.players.forEach(n=>{if(!(n in c))c[n]=0}));
-  return Object.keys(c).sort((a,b)=>c[b]-c[a]||a.localeCompare(b,'de'))}
+  const guest=n=>/\(G\)\s*$/.test(n);
+  return Object.keys(c).sort((a,b)=>(guest(a)-guest(b))||a.localeCompare(b,'de',{sensitivity:'base'}))}
 const dshort=d=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(d||'');return m?m[3]+'.'+m[2]+'.'+m[1]:d};
 function statsOf(bs,label){bs=chrono(bs);const multi=bs.length>1;
   const P=playersOf(bs);const z=()=>({sp:0,w:0,l:0,rw:0,rl:0,kw:0,kl:0,sw:0,sl:0,bk:0,ser:0,serL:0,pp:0,pm:0,aR:0,aK:0,hz:0,ar:0,re:0,sc:0,ka:0,kaX:0,fu:0,fuX:0,dk:0,cur:0,ge:0,aa:0,an:0,vg:0,vw:0});
