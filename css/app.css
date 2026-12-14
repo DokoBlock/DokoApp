@@ -146,3 +146,6 @@ textarea.inp{min-height:160px;font:13px/1.4 ui-monospace,monospace}
 .blk thead th{position:sticky;top:var(--hdh,70px);z-index:2}
 /* Versionsangabe unten auf der Startseite */
 .ver{text-align:center;margin-top:28px;opacity:.75}
+
+/* Spielblock öffnen: drei Auswertungs-Knöpfe */
+.tiles3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:6px}

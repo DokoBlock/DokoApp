@@ -1,6 +1,6 @@
 /* Service Worker: hält die App für den Offline-Start auf dem Gerät vor.
    Bei jeder neuen Version VERSION hochzählen, dann holen sich die Geräte die neuen Dateien. */
-const VERSION = 'v16';
+const VERSION = 'v17';
 const CACHE = 'doko-' + VERSION;
 const FILES = [
   './', 'index.html', 'css/app.css', 'js/app.js', 'js/cloud.js', 'js/firebase-config.js', 'manifest.webmanifest',

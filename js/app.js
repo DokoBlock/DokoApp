@@ -1,5 +1,5 @@
 /* Doppelkopf Block – App (Stand: aus dem Prototyp übernommen, ohne Datenbank) */
-const APP_VERSION='v16',APP_DATE='14.12.2026';   // bei jeder neuen Version anpassen (und VERSION in sw.js)
+const APP_VERSION='v17',APP_DATE='14.12.2026';   // bei jeder neuen Version anpassen (und VERSION in sw.js)
 {
 const KEY='doko-app-v1',KDIR='doko-dir',KSES='doko-session';
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
@@ -105,10 +105,16 @@ function home(){
 }
 
 /* ---------- Spielblöcke auf diesem Gerät ---------- */
+function multiV(){const bs=S.blocks.filter(b=>V.ids.includes(b.id)),nm={mstats:'Statistik',mbilanz:'Bilanz',mchart:'Chart'}[V.view];
+  head(nm+' · '+bs.length+(bs.length===1?' Block':' Blöcke'),bBack('backLocal'));
+  if(!bs.length)return '<div class="empty">Keine Blöcke ausgewählt.</div>';
+  return V.view==='mstats'?statsOf(bs,'Auswahl'):V.view==='mbilanz'?bilanzOf(bs):mchart(bs)}
 function localV(){head('Spielblock öffnen',bBack('home'));
   const bl=[...S.blocks].sort((a,b)=>(b.date+(b.suffix||'')).localeCompare(a.date+(a.suffix||'')));
-  return `${bl.length?`<input id="dq" class="inp" placeholder="Suchen, z. B. Backstubb 2025" autocomplete="off" value="${esc(V.q||'')}" style="margin-bottom:6px"><p class="proto" id="dqn"></p>`:''}${msgs()}
-  <div class="list">${bl.length?bl.map(b=>{const t=totals(b);const lead=Object.entries(t).sort((a,c)=>c[1]-a[1])[0];return `<div class="item dbi" data-t="${esc((title(b)+' '+b.players.join(' ')+' '+(b.comment||'')).toLowerCase())}"><button class="grow" data-a="open" data-id="${b.id}"><b>${esc(title(b))}${b.closed?' · abgeschlossen':''}</b><small>${b.players.length} Spieler · ${b.games.length} Spiele${lead&&b.games.length?' · vorn: '+esc(lead[0])+' ('+lead[1]+')':''}</small></button><button class="btn" data-a="delBlock" data-id="${b.id}" aria-label="Löschen">Löschen</button></div>`}).join(''):'<div class="empty">Noch keine Spielblöcke auf diesem Gerät. Legen Sie einen neuen an oder laden Sie einen aus der Datenbank.</div>'}</div>`;
+  return `${bl.length?`<input id="dq" class="inp" placeholder="Suchen, z. B. Backstubb 2025" autocomplete="off" value="${esc(V.q||'')}" style="margin-bottom:8px">
+  <div class="tiles3"><button class="btn" data-a="multi" data-v="mstats">Statistik</button><button class="btn" data-a="multi" data-v="mbilanz">Bilanz</button><button class="btn" data-a="multi" data-v="mchart">Chart</button></div>
+  <p class="proto" id="dqn"></p><p class="proto">Einen Block antippen öffnet ihn. Statistik, Bilanz und Chart werten alle Blöcke aus, die gerade angezeigt werden.</p>`:''}${msgs()}
+  <div class="list">${bl.length?bl.map(b=>{const t=totals(b);const lead=Object.entries(t).sort((a,c)=>c[1]-a[1])[0];return `<div class="item dbi" data-id="${esc(b.id)}" data-t="${esc((title(b)+' '+b.players.join(' ')+' '+(b.comment||'')).toLowerCase())}"><button class="grow" data-a="open" data-id="${b.id}"><b>${esc(title(b))}${b.closed?' · abgeschlossen':''}</b><small>${b.players.length} Spieler · ${b.games.length} Spiele${lead&&b.games.length?' · vorn: '+esc(lead[0])+' ('+lead[1]+')':''}</small></button><button class="btn" data-a="delBlock" data-id="${b.id}" aria-label="Löschen">Löschen</button></div>`}).join(''):'<div class="empty">Noch keine Spielblöcke auf diesem Gerät. Legen Sie einen neuen an oder laden Sie einen aus der Datenbank.</div>'}</div>`;
 }
 
 /* ---------- Spielerwahl (neuer Block / Spieler hinzufügen) ---------- */
@@ -167,10 +173,24 @@ function editor(){
 }
 
 /* ---------- Statistik ---------- */
-function stats(){
-  const b=blk();head('Statistik',bBack('toBlock'));
-  const P=b.players;const z=()=>({sp:0,w:0,l:0,rw:0,rl:0,kw:0,kl:0,sw:0,sl:0,bk:0,ser:0,serL:0,pp:0,pm:0,aR:0,aK:0,hz:0,ar:0,re:0,sc:0,ka:0,kaX:0,fu:0,fuX:0,dk:0,cur:0,ge:0,aa:0,an:0,vg:0,vw:0});
+function stats(){const b=blk();head('Statistik',bBack('toBlock'));return statsOf([b],title(b))}
+/* Blöcke für die Auswertung: chronologisch */
+const chrono=bs=>[...bs].sort((a,b)=>String(a.datum||a.date).localeCompare(String(b.datum||b.date))||String(a.suffix).localeCompare(String(b.suffix)));
+/* Spieler mehrerer Blöcke: wer am meisten gespielt hat, zuerst */
+function playersOf(bs){if(bs.length===1)return bs[0].players.slice();const c={};
+  bs.forEach(b=>b.games.forEach(g=>{if(!g.failed)[...g.fields.win,...g.fields.lose].forEach(n=>c[n]=(c[n]||0)+1)}));
+  bs.forEach(b=>b.players.forEach(n=>{if(!(n in c))c[n]=0}));
+  return Object.keys(c).sort((a,b)=>c[b]-c[a]||a.localeCompare(b,'de'))}
+const dshort=d=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(d||'');return m?m[3]+'.'+m[2]+'.'+m[1]:d};
+function statsOf(bs,label){bs=chrono(bs);const multi=bs.length>1;
+  const P=playersOf(bs);const z=()=>({sp:0,w:0,l:0,rw:0,rl:0,kw:0,kl:0,sw:0,sl:0,bk:0,ser:0,serL:0,pp:0,pm:0,aR:0,aK:0,hz:0,ar:0,re:0,sc:0,ka:0,kaX:0,fu:0,fuX:0,dk:0,cur:0,ge:0,aa:0,an:0,vg:0,vw:0});
   const s={};P.forEach(n=>s[n]=z());const tot=z();
+  const t={},eur={},nb={},days={};P.forEach(n=>{t[n]=0;eur[n]=0;nb[n]=0;days[n]=new Set()});let anyEuro=false,totEuro=0;
+  bs.forEach(b=>{const bt=totals(b),played=new Set();
+    b.games.forEach(g=>{if(!g.failed)[...g.fields.win,...g.fields.lose].forEach(n=>played.add(n))});
+    played.forEach(n=>{if(n in t){nb[n]++;days[n].add(b.date)}});
+    for(const n in bt)if(n in t)t[n]+=bt[n];
+    if(showEuro(b)){anyEuro=true;for(const n in bt)if(n in eur){eur[n]+=euro(bt[n]);totEuro+=euro(bt[n])}}
   b.games.forEach(g=>{if(g.failed){const c2=(k,f)=>g.fields[f].forEach(n=>{if(s[n])s[n][k]++});c2('ge','geschmissen');c2('an','armutNA');c2('vg','vergeben');c2('vw','verworfen');return}const p=pts(g);P.forEach(n=>{if(!inGame(g,n))return;const o=s[n];o.sp++;const won=g.fields.win.includes(n);
     won?o.w++:o.l++;const re=isRe(g,n);if(re)won?o.rw++:o.rl++;else won?o.kw++:o.kl++;
     if(isSolo(g)&&(g.fields.win.length===1&&g.fields.win[0]===n||g.fields.lose.length===1&&g.fields.lose[0]===n))won?o.sw++:o.sl++;
@@ -179,13 +199,13 @@ function stats(){
     if(p[n]>0)o.pp+=p[n];else if(p[n]<0)o.pm-=p[n];});
     const c=(k,f)=>g.fields[f].forEach(n=>{if(s[n])s[n][k]++});
     c('aR','ansRe');c('aK','ansKo');c('hz','hochzeit');c('ar','armut');c('re','reicher');c('sc','schwein');c('ka','karl');c('kaX','karlX');c('fu','fuchs');c('fuX','fuchsX');c('dk','dk');
-    tot.sp++;if(g.reWon)tot.rw++;else tot.kw++;if(isSolo(g))tot.sw++;if(g.bock)tot.bk++;});
-  const t=totals(b);
+    tot.sp++;if(g.reWon)tot.rw++;else tot.kw++;if(isSolo(g))tot.sw++;if(g.bock)tot.bk++;})});
   const one=(lab,fn,tv)=>`<tr><td>${lab}</td><td>${tv??''}</td>${P.map(n=>`<td>${fn(s[n],n)}</td>`).join('')}</tr>`;
   const two=(lab,a,c,tv)=>`<tr><td>${lab}</td><td>${tv??''}</td>${P.map(n=>`<td><span class="pr"><i class="g">${s[n][a]}</i><i class="r">${s[n][c]}</i></span></td>`).join('')}</tr>`;
   const sec=x=>`<tr class="sec"><td colspan="${P.length+2}">${x}</td></tr>`;
   const sum=k=>P.reduce((a,n)=>a+s[n][k],0);
-  return `<div class="tw"><table class="st"><thead><tr><th>${esc(title(b))}</th><th>Total</th>${P.map(n=>`<th>${esc(n)}</th>`).join('')}</tr></thead><tbody>
+  return `${multi?`<p class="proto">${bs.length} Blöcke vom ${esc(dshort(bs[0].date))} bis ${esc(dshort(bs[bs.length-1].date))}</p>`:''}<div class="tw"><table class="st"><thead><tr><th>${esc(label)}</th><th>Total</th>${P.map(n=>`<th>${esc(n)}</th>`).join('')}</tr></thead><tbody>
+  ${multi?sec('Spieltage')+one('Spieltage',(o,n)=>days[n].size,new Set(bs.map(b=>b.date)).size)+one('Blöcke',(o,n)=>nb[n],bs.length):''}
   ${sec('Spiele')}
   ${one('Gespielt',o=>o.sp,tot.sp)}
   ${two('Siege / Niederlagen','w','l')}
@@ -194,51 +214,60 @@ function stats(){
   ${two('Solo','sw','sl',tot.sw)}
   ${two('Längste Serie','ser','serL')}
   ${one('Bockspiele',o=>o.bk,tot.bk)}
-  ${sec(showEuro(b)?'Punkte und Kasse':'Punkte')}
+  ${sec(anyEuro?'Punkte und Kasse':'Punkte')}
   ${two('Plus / Minus','pp','pm')}
-  ${one('Endstand',(o,n)=>t[n])}
+  ${one(multi?'Summe':'Endstand',(o,n)=>t[n])}
   ${one('Ø pro Spiel',(o,n)=>o.sp?(t[n]/o.sp).toFixed(1):'–')}
-  ${showEuro(b)?one('Spende',(o,n)=>euro(t[n])+' €',P.reduce((a,n)=>a+euro(t[n]),0)+' €'):''}
+  ${multi?one('Ø pro Block',(o,n)=>nb[n]?(t[n]/nb[n]).toFixed(1):'–'):''}
+  ${anyEuro?one('Spende',(o,n)=>eur[n]+' €',totEuro+' €'):''}
   ${sec('Ansagen und Sonderpunkte')}
   ${one('Ansage Re',o=>o.aR,sum('aR'))}${one('Ansage Kontra',o=>o.aK,sum('aK'))}
   ${one('Hochzeit',o=>o.hz,sum('hz'))}${one('Armut gehabt',o=>o.ar,sum('ar'))}${one('Armut angenommen (Reicher)',o=>o.re,sum('re'))}${one('Schweine',o=>o.sc,sum('sc'))}
   ${two('Karlchen / verhindert','ka','kaX',sum('ka'))}${two('Fuchs gefangen / verloren','fu','fuX',sum('fu'))}${one('Doppelkopf (40+ bzw. 60+)',o=>o.dk,sum('dk'))}
   ${sec('Spiel kam nicht zustande')}
   ${one('Geschmissen (5 Neunen)',o=>o.ge,sum('ge'))}${one('Armut nicht angenommen',o=>o.an,sum('an'))}${one('Vergeben',o=>o.vg,sum('vg'))}${one('Verworfen',o=>o.vw,sum('vw'))}
-  </tbody></table></div><p class="proto">Grün = Sieg bzw. gefangen, rot = Niederlage bzw. verloren. Die echte App rechnet auch über mehrere Blöcke (Spieltage).</p>`;
+  </tbody></table></div><p class="proto">Grün = Sieg bzw. gefangen, rot = Niederlage bzw. verloren.${multi?' Die Spende wird je Block berechnet und dann addiert, nur für Gruppen mit eingeschalteter Spende. Die längste Serie läuft über die Blöcke hinweg.':''}</p>`;
 }
 
 /* ---------- Bilanz ---------- */
-function bilanz(){
-  const b=blk();head('Bilanz',bBack('toBlock'));const P=b.players;
+function bilanz(){const b=blk();head('Bilanz',bBack('toBlock'));return bilanzOf([b])}
+function bilanzOf(bs){bs=chrono(bs);const P=playersOf(bs);
   const m={};P.forEach(a=>{m[a]={};P.forEach(c=>m[a][c]=[0,0])});const T={};P.forEach(n=>T[n]=[0,0]);
-  b.games.forEach(g=>{if(g.failed)return;const p=pts(g);
+  bs.forEach(b=>b.games.forEach(g=>{if(g.failed)return;const p=pts(g);
     [g.fields.win,g.fields.lose].forEach(side=>{const won=side===g.fields.win;side.forEach(a=>{if(!m[a])return;T[a][won?0:1]++;
-      if(side.length===1)m[a][a][won?0:1]++;side.forEach(c=>{if(c!==a&&m[a][c])m[a][c][won?0:1]++})})})});
+      if(side.length===1)m[a][a][won?0:1]++;side.forEach(c=>{if(c!==a&&m[a][c])m[a][c][won?0:1]++})})})}));
   const cell=x=>`<span class="pr"><i class="g">${x[0]}</i><i class="r">${x[1]}</i></span>`;
-  return `<div class="tw"><table class="st"><thead><tr><th>mit …</th>${P.map(n=>`<th>${esc(n)}</th>`).join('')}</tr></thead><tbody>
+  return `${bs.length>1?`<p class="proto">${bs.length} Blöcke vom ${esc(dshort(bs[0].date))} bis ${esc(dshort(bs[bs.length-1].date))}</p>`:''}<div class="tw"><table class="st"><thead><tr><th>mit …</th>${P.map(n=>`<th>${esc(n)}</th>`).join('')}</tr></thead><tbody>
   ${P.map(a=>`<tr><td>${esc(a)}</td>${P.map(c=>`<td class="${a===c?'d':''}">${cell(m[a][c])}</td>`).join('')}</tr>`).join('')}
   <tr class="sec"><td>Total</td>${P.map(n=>`<td>${cell(T[n])}</td>`).join('')}</tr></tbody></table></div>
   <p class="proto">Jede Zelle: wie oft die beiden zusammen in einer Partei gewonnen (grün) bzw. verloren (rot) haben. Diagonale = Soli.</p>`;
 }
 
 /* ---------- Chart ---------- */
-const COLS=['#c8102e','#1f6fd1','#0e8a5f','#e08a00','#7b3fe4','#00a3b4','#8a5a2b','#d63fa0'];
+const COLS=['#c8102e','#1f6fd1','#0e8a5f','#e08a00','#7b3fe4','#00a3b4','#8a5a2b','#d63fa0','#5b6b00','#0b4f8a','#b0368c','#6d4c41'];
+function mchart(bs){
+  return `<p class="proto">${bs.length} Blöcke vom ${esc(dshort(chrono(bs)[0].date))} bis ${esc(dshort(chrono(bs)[bs.length-1].date))}</p><div class="tw" style="padding:10px 6px"><svg id="ch" role="img" aria-label="Punkteverlauf über die Blöcke" style="display:block;width:100%"></svg></div>
+  <p class="proto">Summe der Punkte jeweils am Ende eines Blocks, Block für Block aufaddiert. Wer bei einem Block nicht dabei war, dessen Linie läuft waagerecht weiter.</p>`}
 function chart(){const b=blk();head('Chart',bBack('toBlock'));
   return `<div class="tw" style="padding:10px 6px"><svg id="ch" role="img" aria-label="Punkteverlauf" style="display:block;width:100%"></svg></div>
   <p class="proto">Laufender Punktestand nach jedem Spiel. Spiele, die nicht zustande kamen, und Spiele ohne den Spieler lassen seine Linie waagerecht weiterlaufen.</p>`}
-function drawChart(){const svg=document.getElementById('ch');if(!svg)return;const b=blk();const P=b.players;const n=b.games.length;
-  const ser=P.map(()=>[0]);const run={};P.forEach(x=>run[x]=0);
-  b.games.forEach(g=>{const p=pts(g);for(const k in p)run[k]+=p[k];P.forEach((x,i)=>ser[i].push(run[x]))});
+function drawChart(){const svg=document.getElementById('ch');if(!svg)return;
+  let P,ser,xl;
+  if(V.view==='mchart'){const bs=chrono(S.blocks.filter(b=>V.ids.includes(b.id)));P=playersOf(bs);ser=P.map(()=>[0]);const run={};P.forEach(x=>run[x]=0);
+    bs.forEach(b=>{const t=totals(b);for(const k in t)if(k in run)run[k]+=t[k];P.forEach((x,i)=>ser[i].push(run[x]))});
+    xl=i=>i?dshort(bs[i-1].date).slice(0,6)+dshort(bs[i-1].date).slice(8):'';}
+  else{const b=blk();P=b.players;ser=P.map(()=>[0]);const run={};P.forEach(x=>run[x]=0);
+    b.games.forEach(g=>{const p=pts(g);for(const k in p)run[k]+=p[k];P.forEach((x,i)=>ser[i].push(run[x]))});xl=i=>i}
+  const n=ser.length?ser[0].length-1:0;
   const W=svg.clientWidth||600,H=Math.round(Math.max(260,Math.min(440,W*.62)));svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.style.height=H+'px';
-  const ml=38,mr=Math.min(120,Math.max(86,W*.18)),mt=12,mb=30,iw=W-ml-mr,ih=H-mt-mb;
+  const lw=Math.max(0,...P.map((x,i)=>(x+' '+ser[i][n]).length)),ml=38,mr=Math.min(Math.round(W*.42),Math.max(70,Math.round(lw*8.6)+14)),mt=12,mb=30,iw=W-ml-mr,ih=H-mt-mb;
   let lo=Math.min(0,...ser.flat()),hi=Math.max(0,...ser.flat());if(hi-lo<6){hi+=3;lo-=3}
   const raw=(hi-lo)/5,mag=10**Math.floor(Math.log10(raw)),st=[1,2,5,10].map(m=>m*mag).find(v=>v>=raw);
   lo=Math.floor(lo/st)*st;hi=Math.ceil(hi/st)*st;
   const X=i=>ml+(n?i/n:0)*iw,Y=v=>mt+(hi-v)/(hi-lo)*ih;
   let o='';for(let v=lo;v<=hi+1e-9;v+=st){const y=Y(v);o+=`<line x1="${ml}" x2="${ml+iw}" y1="${y}" y2="${y}" stroke="currentColor" stroke-opacity="${v===0?.55:.12}" stroke-width="${v===0?1.5:1}"/><text x="${ml-6}" y="${y+4}" text-anchor="end" font-size="13" fill="currentColor" fill-opacity=".65">${v}</text>`}
-  const xs=Math.max(1,Math.ceil(n/Math.max(1,Math.floor(iw/34))));
-  for(let i=0;i<=n;i+=xs)o+=`<text x="${X(i)}" y="${H-8}" text-anchor="middle" font-size="13" fill="currentColor" fill-opacity=".65">${i}</text>`;
+  const xs=Math.max(1,Math.ceil(n/Math.max(1,Math.floor(iw/(V.view==='mchart'?64:34)))));
+  for(let i=V.view==='mchart'?1:0;i<=n;i+=xs)o+=`<text x="${X(i)}" y="${H-8}" text-anchor="middle" font-size="13" fill="currentColor" fill-opacity=".65">${esc(xl(i))}</text>`;
   ser.forEach((s,i)=>{const c=COLS[i%COLS.length];o+=`<polyline fill="none" stroke="${c}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" points="${s.map((v,j)=>X(j)+','+Y(v)).join(' ')}"/>`;
     if(n<=40)o+=s.map((v,j)=>j?`<circle cx="${X(j)}" cy="${Y(v)}" r="3" fill="${c}"/>`:'').join('')});
   const lab=ser.map((s,i)=>({i,v:s[n],y:Y(s[n])})).sort((a,c)=>a.y-c.y);
@@ -246,7 +275,7 @@ function drawChart(){const svg=document.getElementById('ch');if(!svg)return;cons
   const over=lab.length?lab[lab.length-1].y-(mt+ih):0;if(over>0)lab.forEach(l=>l.y-=over);
   lab.forEach(l=>{const c=COLS[l.i%COLS.length];o+=`<text x="${ml+iw+8}" y="${l.y+5}" font-size="15" font-weight="700" fill="${c}">${esc(P[l.i])} ${l.v}</text>`});
   svg.style.color='var(--ink)';svg.innerHTML=o}
-let chRO=null;try{chRO=new ResizeObserver(()=>{if(V.view==='chart')drawChart()});chRO.observe(document.getElementById('app'))}catch(e){}
+let chRO=null;try{chRO=new ResizeObserver(()=>{if(V.view==='chart'||V.view==='mchart')drawChart()});chRO.observe(document.getElementById('app'))}catch(e){}
 
 /* ---------- Gruppen und Nutzer (Admin) ---------- */
 function groupsV(){head('Gruppen',bBack('home'));
@@ -304,9 +333,9 @@ const close=()=>document.getElementById('dlg').innerHTML='';
 function render(){
   if(!SES&&V.view!=='login'&&V.view!=='setup')V={view:'login',setupNeeded:V.setupNeeded};
   const app=document.getElementById('app');
-  app.innerHTML=V.view==='home'?home():V.view==='pick'?pick():V.view==='block'?block():V.view==='game'?editor():V.view==='stats'?stats():V.view==='bilanz'?bilanz():V.view==='groups'?groupsV():V.view==='users'?usersV():V.view==='login'?loginV():V.view==='setup'?setupV():V.view==='pw'?pwV():V.view==='dbload'?dbloadV():V.view==='bulk'?bulkV():V.view==='local'?localV():V.view==='backup'?backupV():chart();
+  app.innerHTML=V.view==='home'?home():V.view==='pick'?pick():V.view==='block'?block():V.view==='game'?editor():V.view==='stats'?stats():V.view==='bilanz'?bilanz():V.view==='groups'?groupsV():V.view==='users'?usersV():V.view==='login'?loginV():V.view==='setup'?setupV():V.view==='pw'?pwV():V.view==='dbload'?dbloadV():V.view==='bulk'?bulkV():V.view==='local'?localV():V.view==='mstats'||V.view==='mbilanz'||V.view==='mchart'?multiV():V.view==='backup'?backupV():chart();
   const hd=document.getElementById('hd');if(hd)document.documentElement.style.setProperty('--hdh',hd.offsetHeight+'px');
-  if(V.view==='chart')drawChart();
+  if(V.view==='chart'||V.view==='mchart')drawChart();
   if(V.view==='dbload'||V.view==='local')applyFilter();
 }
 
@@ -427,6 +456,9 @@ const A={
   toGroups(){V={view:'groups'};close();if(CLOUD)return run(refresh)},
   toUsers(){V={view:'users',uf:UF0()};close();if(CLOUD)return run(refresh)},
   toLocal(){V={view:'local',q:''}},
+  backLocal(){V={view:'local',q:V.q}},
+  multi(e){const ids=[...document.querySelectorAll('.dbi:not([hidden])')].map(x=>x.dataset.id);
+    if(!ids.length){V.err='Keine Blöcke angezeigt.';return}V={view:e.dataset.v,ids,q:V.q}},
   toBackup(){V={view:'backup'};close()},
   backupGo(){if(!CLOUD){V.err='Dafür braucht das Gerät Internet.';return}
     return run(async()=>{V.prog='Lade die Liste aller Blöcke …';render();
