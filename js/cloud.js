@@ -46,9 +46,9 @@ async function profile(uid) {
   return { uid, name: d.name, groups: d.groups || [], admin: !!d.admin };
 }
 
-const summary = (id, o) => ({
+const summary = (id, o, fp) => ({
   team: o.team || '', datum: o.datum || '', suffix: o.suffix || '', spieler: o.spieler || [],
-  spiele: (o.spiele || []).length, locked: !!o.locked, comment: o.comment || ''
+  spiele: (o.spiele || []).length, locked: !!o.locked, comment: o.comment || '', fp: fp || ''
 });
 
 window.Cloud = {
@@ -114,12 +114,12 @@ window.Cloud = {
     if (!s.exists()) throw nice({ code: 'not-found' });
     return { _id: id, ...s.data() };
   }),
-  uploadBlock: wrap(async (id, o, by) => {
+  uploadBlock: wrap(async (id, o, by, fp) => {
     const data = JSON.parse(JSON.stringify(o)); delete data._id; delete data._rev;
     data.hochgeladen = { am: new Date().toISOString(), von: by || '' };
     const b = writeBatch(db);
     b.set(doc(db, 'blocks', id), data);
-    b.set(doc(db, 'blockindex', id), summary(id, data));
+    b.set(doc(db, 'blockindex', id), summary(id, data, fp));
     await b.commit();
   }),
   deleteBlock: wrap(async id => {
