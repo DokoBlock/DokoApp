@@ -1,5 +1,5 @@
 /* Doppelkopf Block – App (Stand: aus dem Prototyp übernommen, ohne Datenbank) */
-const APP_VERSION='v11',APP_DATE='14.12.2026';   // bei jeder neuen Version anpassen (und VERSION in sw.js)
+const APP_VERSION='v12',APP_DATE='14.12.2026';   // bei jeder neuen Version anpassen (und VERSION in sw.js)
 {
 const KEY='doko-app-v1',KDIR='doko-dir',KSES='doko-session';
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
@@ -48,12 +48,13 @@ async function bootStorage(){
 const blk=()=>S.blocks.find(b=>b.id===V.bid);
 const title=b=>b.group+' '+b.date+(b.suffix?' '+b.suffix:'');
 /* ---------- Altes Format (Cloudant-Export) <-> App ---------- */
-const arr=v=>Array.isArray(v)?v.flat(Infinity).filter(Boolean):(v?[v]:[]);
+const str=v=>v==null?'':String(v);
+const arr=v=>(Array.isArray(v)?v.flat(Infinity):(v?[v]:[])).filter(Boolean).map(String);
 const one=a=>a&&a.length?a[0]:'';
 function localDate(iso){const d=new Date(iso);return isNaN(d)?today():d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function fromOld(o){
-  return {id:uid(),oldId:o._id||'',datum:o.datum||'',group:o.team||'',date:localDate(o.datum),suffix:o.suffix||'',players:(o.spieler||[]).slice(),comment:o.comment||'',closed:!!o.locked,geber:o.geber||undefined,
-    games:(o.spiele||[]).map(x=>({id:uid(),value:+x.punkte||0,bock:!!x.bock,reWon:x.partei!=='kontra',failed:!!x.nogame,cause:x.nogame_user||'',
+  return {id:uid(),oldId:o._id||'',datum:o.datum||'',group:str(o.team),date:localDate(o.datum),suffix:str(o.suffix),players:(Array.isArray(o.spieler)?o.spieler:[]).map(String),comment:str(o.comment),closed:!!o.locked,geber:o.geber||undefined,
+    games:(o.spiele||[]).map(x=>({id:uid(),value:+x.punkte||0,bock:!!x.bock,reWon:x.partei!=='kontra',failed:!!x.nogame,cause:str(x.nogame_user),
       fields:Object.assign(emptyF(),{win:arr(x.gewinner),lose:arr(x.verlierer),ansRe:arr(x.re),ansKo:arr(x.kontra),hochzeit:arr(x.hochzeit),braut:arr(x.braut),
         reicher:arr(x.reicher),armut:arr(x.armut),karl:arr(x.karlchen),karlX:arr(x.nokarlchen),fuchs:arr(x.fuchs),fuchsX:arr(x.nofuchs),dk:arr(x.doppelkopf),schwein:arr(x.schweine),
         vergeben:arr(x.vergeben),armutNA:arr(x.abgelehnt),geschmissen:arr(x.geschmissen),verworfen:arr(x.verworfen)})}))};
@@ -282,7 +283,7 @@ function dbloadV(){head('Aus Datenbank laden',bBack('home'));const L=V.list;
   return `${L&&L.length?`<div class="row"><input id="dq" class="inp" style="flex:1" placeholder="Suchen, z. B. Backstubb 2025" autocomplete="off" value="${esc(V.q||'')}" ${V.busy?'disabled':''}><button class="btn pri" id="dqall" data-a="loadAll" ${V.busy?'disabled':''}>Alle laden</button></div>
   <p class="proto" id="dqn"></p>
   <p class="proto">Einen Block antippen lädt ihn aufs Gerät und öffnet ihn. „Alle laden“ lädt alle Blöcke, die gerade angezeigt werden, nacheinander aufs Gerät. Blöcke, die schon auf dem Gerät sind, werden dabei übersprungen.</p>`:''}${V.busy&&V.prog?`<p class="proto">${esc(V.prog)}</p>`:''}${msgs()}
-  <div class="list">${L==null?'<div class="empty">Lade Liste …</div>':L.length?L.map(x=>{const t=x.team+' '+localDate(x.datum)+(x.suffix?' '+x.suffix:'');const here=S.blocks.some(b=>b.oldId===x.id);return `<div class="item dbi" data-id="${esc(x.id)}" data-t="${esc((t+' '+(x.spieler||[]).join(' ')+' '+(x.comment||'')).toLowerCase())}"><button class="grow" data-a="dl" data-id="${esc(x.id)}"><b>${esc(t)}</b><small>${(x.spieler||[]).length} Spieler · ${x.spiele} Spiele${x.locked?' · abgeschlossen':''}${here?' · schon auf diesem Gerät':''}${x.comment?' · '+esc(x.comment.split('\n')[0]):''}</small></button>${SES.admin?`<button class="btn" data-a="dbDel" data-id="${esc(x.id)}" data-t="${esc(t)}">Löschen</button>`:''}</div>`}).join(''):'<div class="empty">In der Datenbank liegen noch keine Blöcke Ihrer Gruppen.</div>'}</div>`}
+  <div class="list">${L==null?'<div class="empty">Lade Liste …</div>':L.length?L.map(x=>{const t=x.team+' '+localDate(x.datum)+(x.suffix?' '+x.suffix:'');const here=S.blocks.some(b=>b.oldId===x.id);return `<div class="item dbi" data-id="${esc(x.id)}" data-t="${esc((t+' '+(x.spieler||[]).join(' ')+' '+(x.comment||'')).toLowerCase())}"><button class="grow" data-a="dl" data-id="${esc(x.id)}"><b>${esc(t)}</b><small>${(x.spieler||[]).length} Spieler · ${Number(x.spiele)||0} Spiele${x.locked?' · abgeschlossen':''}${here?' · schon auf diesem Gerät':''}${x.comment?' · '+esc(x.comment.split('\n')[0]):''}</small></button>${SES.admin?`<button class="btn" data-a="dbDel" data-id="${esc(x.id)}" data-t="${esc(t)}">Löschen</button>`:''}</div>`}).join(''):'<div class="empty">In der Datenbank liegen noch keine Blöcke Ihrer Gruppen.</div>'}</div>`}
 function bulkV(){head('Alte Blöcke importieren',bBack('home'));
   return `<p>Wählen Sie eine oder mehrere JSON-Dateien aus: einzelne Block-Exporte, eine Liste aller Blöcke einer Gruppe oder einen Gesamt-Export der Cloudant-Datenbank. Die Blöcke werden direkt in die Datenbank hochgeladen. Blöcke, die unverändert schon in der Datenbank liegen, werden übersprungen. Geänderte Blöcke (gleiche Block-ID, anderer Inhalt) werden aktualisiert. Doppelte Blöcke (gleicher Inhalt am gleichen Tag, nur andere Block-ID) werden erkannt und nicht noch einmal angelegt.</p>
   <input type="file" id="bulkf" class="inp" accept=".json,application/json" multiple ${V.busy?'disabled':''}>
@@ -513,7 +514,7 @@ const A={
     document.getElementById('file').addEventListener('change',ev=>{const f=ev.target.files[0];if(f)f.text().then(t=>document.getElementById('imp').value=t)});return 'keep'},
   importOk(){try{const o=JSON.parse(document.getElementById('imp').value);let b;
       if(Array.isArray(o.spiele)&&Array.isArray(o.spieler))b=fromOld(o);
-      else if(Array.isArray(o.players)&&Array.isArray(o.games)){b=o;b.id=uid();b.games.forEach(g=>{g.fields=Object.assign(emptyF(),g.fields||{})})}
+      else if(Array.isArray(o.players)&&Array.isArray(o.games)){o.games.forEach(g=>{g.fields=Object.assign(emptyF(),g&&g.fields||{});for(const k in g.fields)g.fields[k]=arr(g.fields[k])});b=fromOld(toOld(Object.assign({},o,{oldId:'',group:str(o.group),suffix:str(o.suffix),date:str(o.date),comment:str(o.comment)})))}
       else throw 0;
       S.blocks.push(b);save();close();V={view:'block',bid:b.id,filter:''}}
     catch(e){document.getElementById('ie').textContent='Das ist kein Spielblock in diesem Format.';return 'keep'}},
