@@ -1,9 +1,11 @@
 /* Doppelkopf Block – App (Stand: aus dem Prototyp übernommen, ohne Datenbank) */
 {
-const KEY='doko-app-v1';
-const SEED={Dickworz:['Christian','Christoph','Dirk','Gregor','Jürgen','Lars','Martin'],Backstubb:['Christian','Dirk','Gregor','Jürgen','Lars','Martin']};
-const ME='Christian';
-const EURO_DEF={Dickworz:false,Backstubb:true};
+const KEY='doko-app-v1',KDIR='doko-dir',KSES='doko-session';
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
+const store=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let SES=load(KSES,null);                 // angemeldeter Nutzer {uid,name,groups,admin}
+let D=load(KDIR,{users:[],groups:{}});   // Nutzer und Gruppen (zwischengespeichert, damit es offline geht)
+let CLOUD=null;                          // Datenbank-Baustein (js/cloud.js), sobald geladen
 const F={win:'Gewinner',lose:'Verlierer',ansRe:'Ansage Re',ansKo:'Ansage Kontra',hochzeit:'Hochzeit',braut:'Bräute',reicher:'Reicher',armut:'Armut',karl:'Karlchen',karlX:'Karlchen verhindert',fuchs:'Fuchs',fuchsX:'Fuchs verloren',dk:'Doppelkopf',schwein:'Schweine'};
 const FX={vergeben:'vergeben',armutNA:'Armut nicht angenommen',geschmissen:'geschmissen (5 Neunen)',verworfen:'verworfen'};
 const FILTERS={'':'– kein Filter –',ansage:'Ansage',armut:'Armut',bock:'Bockspiele',dk:'Doppelkopf',fuchs:'Fuchs',hochzeit:'Hochzeit',karl:'Karlchen',kontra:'Kontrasiege',schwein:'Schweine',solo:'Solospiele',zwei:'Zweistellig'};
@@ -16,31 +18,18 @@ const uid=()=>Math.random().toString(36).slice(2,10);
 const emptyF=()=>{const o={};for(const k in F)o[k]=[];for(const k in FX)o[k]=[];return o};
 const G=(v,bock,reWon,f,extra={})=>Object.assign({id:uid(),value:v,bock,reWon,failed:false,fields:Object.assign(emptyF(),f)},extra);
 
-function sample(){
-  const p=['Christian','Dirk','Gregor','Lars','Christoph'];
-  return {id:uid(),group:'Dickworz',date:today(),players:p,comment:'',closed:false,games:[
-    G(0,false,true,{},{failed:true,fields:Object.assign(emptyF(),{geschmissen:['Gregor']})}),
-    G(3,false,true,{win:['Christian','Dirk'],lose:['Gregor','Lars'],ansRe:['Christian'],fuchs:['Gregor'],fuchsX:['Dirk']}),
-    G(3,false,false,{win:['Dirk','Gregor'],lose:['Christian','Lars']}),
-    G(3,false,true,{win:['Dirk'],lose:['Christian','Gregor','Lars']}),
-  ]};
-}
 
-let S;
-try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
-if(!S||!Array.isArray(S.blocks))S={blocks:[sample()]};
-function seedAdmin(){
-  if(!S.groups){S.groups={};for(const g in SEED)S.groups[g]={euro:S.cfg&&S.cfg[g]?!!S.cfg[g].euro:!!EURO_DEF[g]}}
-  if(!S.users){const names=[...new Set(Object.values(SEED).flat())];S.users=names.map(n=>({name:n,pw:null,groups:Object.keys(SEED).filter(g=>SEED[g].includes(n))}))}
-  delete S.cfg}
-seedAdmin();
-const members=g=>S.users.filter(u=>u.groups.includes(g)).map(u=>u.name);
-const UF0=()=>({name:'',groups:[],edit:null,pw:'',pw2:''});
-async function hashPw(p){try{const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(p));return [...new Uint8Array(d)].map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){return 'gesetzt'}}
+let S=load(KEY,null);
+if(!S||!Array.isArray(S.blocks))S={blocks:[]};
+const members=g=>D.users.filter(u=>u.groups.includes(g)).map(u=>u.name);
+const myGroups=()=>SES?(SES.admin?Object.keys(D.groups):SES.groups.filter(g=>g in D.groups||!Object.keys(D.groups).length)):[];
+const UF0=()=>({name:'',groups:[],edit:null,admin:false,pw:'',pw2:''});
 S.blocks.forEach(b=>b.games.forEach(g=>{const a=(g.fields&&g.fields.armutAbg)||[];g.fields=Object.assign(emptyF(),g.fields);a.forEach(n=>{if(!g.fields.armutNA.includes(n))g.fields.armutNA.push(n)});delete g.fields.armutAbg}));
-const showEuro=b=>!!(S.groups[b.group]&&S.groups[b.group].euro);
-let V={view:'home'};
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const showEuro=b=>!!(D.groups[b.group]&&D.groups[b.group].euro);
+const val=id=>{const e=document.getElementById(id);return e?e.value.trim():''};
+const msgs=()=>`${V.err?`<p class="err">${esc(V.err)}</p>`:''}${V.ok?`<p class="ok">${esc(V.ok)}</p>`:''}`;
+let V={view:SES?'home':'login'};
+const save=()=>store(KEY,S);
 const blk=()=>S.blocks.find(b=>b.id===V.bid);
 const title=b=>b.group+' '+b.date+(b.suffix?' '+b.suffix:'');
 /* ---------- Altes Format (Cloudant-Export) <-> App ---------- */
@@ -94,11 +83,11 @@ const bBack=a=>`<button class="ib" data-a="${a}" aria-label="Zurück">${ic.back}
 function home(){
   head('Doppelkopf Block','',`<button class="ib" data-a="menuHome" aria-label="Menü">${ic.menu}</button>`);
   const bl=[...S.blocks].sort((a,b)=>b.date.localeCompare(a.date));
-  return `<div class="login"><h1>Mobiler Doppelkopf-Block</h1><div class="lrow"><div><p>Angemeldet als: <b>${esc(ME)}</b></p><p>Gruppen: ${(S.users.find(u=>u.name===ME)?.groups||[]).map(esc).join(', ')||'–'}</p></div>${cards}</div></div>
+  return `<div class="login"><h1>Mobiler Doppelkopf-Block</h1><div class="lrow"><div><p>Angemeldet als: <b>${esc(SES.name)}</b>${SES.admin?' (Admin)':''}</p><p>Gruppen: ${myGroups().map(esc).join(', ')||'–'}</p></div>${cards}</div></div>
   <div class="row"><button class="btn pri" data-a="newBlock">Neuen Spielblock anlegen</button><button class="btn" data-a="import">Aus Datei laden</button><button class="btn" data-a="dbLoad">Aus Datenbank laden</button></div>
   <h2>Spielblöcke auf diesem Gerät</h2>
   <div class="list">${bl.length?bl.map(b=>{const t=totals(b);const lead=Object.entries(t).sort((a,c)=>c[1]-a[1])[0];return `<div class="item"><button class="grow" data-a="open" data-id="${b.id}"><b>${esc(title(b))}${b.closed?' · abgeschlossen':''}</b><small>${b.players.length} Spieler · ${b.games.length} Spiele${lead&&b.games.length?' · vorn: '+esc(lead[0])+' ('+lead[1]+')':''}</small></button><button class="btn" data-a="delBlock" data-id="${b.id}" aria-label="Löschen">Löschen</button></div>`}).join(''):'<div class="empty">Noch keine Spielblöcke.</div>'}</div>
-  <p class="proto">Prototyp: Daten bleiben nur in diesem Browser. Der Beispielblock stammt aus Ihren Screenshots; Login und Datenbank kommen in der echten App.</p>`;
+  ${msgs()}<p class="proto">Die Blöcke auf diesem Gerät gehen auch ohne Internet.${SES.admin?' In die Datenbank kommen sie über „In Datenbank hochladen“ im Menü des Blocks.':''}</p>`;
 }
 
 /* ---------- Spielerwahl (neuer Block / Spieler hinzufügen) ---------- */
@@ -106,7 +95,7 @@ function pick(){
   const P=V.pick;const pool=[...members(P.group),...P.guests].filter(n=>!P.fixed.includes(n));
   head(P.add?'Spieler aufnehmen':'Neuer Spielblock',bBack(P.add?'toBlock':'home'));
   const order=P.add?P.order:P.order;
-  return `${P.add?'':`<label class="proto" for="grp">Gruppe</label><select id="grp" class="sel" data-ch="grp" style="width:100%">${Object.keys(S.groups).map(g=>`<option ${g===P.group?'selected':''}>${esc(g)}</option>`).join('')}</select>`}
+  return `${P.add?'':`<label class="proto" for="grp">Gruppe</label><select id="grp" class="sel" data-ch="grp" style="width:100%">${myGroups().map(g=>`<option ${g===P.group?'selected':''}>${esc(g)}</option>`).join('')}</select>`}
   <h2>${P.add?'Wer kommt dazu?':'Wer spielt mit?'}</h2>
   <div class="seat">${pool.filter(n=>!order.includes(n)).map(n=>`<button class="item" data-a="seatOn" data-n="${esc(n)}"><span class="chk"></span><b>${esc(n)}</b></button>`).join('')||'<div class="proto">Alle sitzen am Tisch.</div>'}</div>
   <div class="row" style="margin-top:8px"><input id="guest" class="inp" style="flex:1" placeholder="Gast hinzufügen" autocomplete="off"><button class="btn" data-a="guest">+ Gast</button></div>
@@ -240,23 +229,42 @@ let chRO=null;try{chRO=new ResizeObserver(()=>{if(V.view==='chart')drawChart()})
 
 /* ---------- Gruppen und Nutzer (Admin) ---------- */
 function groupsV(){head('Gruppen',bBack('home'));
-  return `<div class="list">${Object.keys(S.groups).map(g=>{const m=members(g),on=S.groups[g].euro;return `<div class="item" style="flex-wrap:wrap"><div style="flex:1"><b>${esc(g)}</b><small>${m.length} Mitglieder: ${m.map(esc).join(', ')||'noch keine'}</small></div><button class="btn ${on?'pri':''}" data-a="tgEuro" data-g="${esc(g)}" aria-pressed="${on}">Spende ${on?'an':'aus'}</button></div>`}).join('')}</div>
-  <h2>Neue Gruppe</h2><div class="row"><input id="ng" class="inp" style="flex:1" placeholder="Name der Gruppe" autocomplete="off"><button class="btn pri" data-a="addGroup">Anlegen</button></div>
-  ${V.err?`<p class="err">${esc(V.err)}</p>`:''}${V.ok?`<p class="ok">${esc(V.ok)}</p>`:''}
-  <p class="proto">Mitglieder ordnen Sie unter „Nutzer anlegen“ zu. „Spende an“ zeigt die Euro-Beträge im Spielzettel und in der Statistik.</p>`}
+  const gs=Object.keys(D.groups).sort((a,b)=>a.localeCompare(b,'de'));
+  return `<div class="list">${gs.map(g=>{const m=members(g),on=D.groups[g].euro;return `<div class="item" style="flex-wrap:wrap"><div style="flex:1"><b>${esc(g)}</b><small>${m.length} Mitglieder: ${m.map(esc).join(', ')||'noch keine'}</small></div><button class="btn ${on?'pri':''}" data-a="tgEuro" data-g="${esc(g)}" aria-pressed="${on}" ${V.busy?'disabled':''}>Spende ${on?'an':'aus'}</button></div>`}).join('')||'<div class="empty">Noch keine Gruppen.</div>'}</div>
+  <h2>Neue Gruppe</h2><div class="row"><input id="ng" class="inp" style="flex:1" placeholder="Name der Gruppe" autocomplete="off"><button class="btn pri" data-a="addGroup" ${V.busy?'disabled':''}>Anlegen</button></div>
+  ${msgs()}
+  <p class="proto">Mitglieder ordnen Sie unter „Nutzer“ zu. „Spende an“ zeigt die Euro-Beträge im Spielzettel und in der Statistik.</p>`}
 function usersV(){const u=V.uf;head('Nutzer',bBack('home'));
-  return `<div class="list">${S.users.map(x=>`<button class="item ${u.edit===x.name?'on':''}" data-a="editUser" data-n="${esc(x.name)}" style="text-align:left"><span style="flex:1"><b>${esc(x.name)}</b><small>${x.groups.map(esc).join(', ')||'keine Gruppe'} · ${x.pw?'Kennwort gesetzt':'noch kein Kennwort'}</small></span><small>Bearbeiten</small></button>`).join('')}</div>
-  <h2 id="uform">${u.edit?'Bearbeiten: '+esc(u.edit):'Neuer Nutzer'}</h2>
+  return `<div class="list">${D.users.map(x=>`<button class="item ${u.edit===x.uid?'on':''}" data-a="editUser" data-u="${esc(x.uid)}" style="text-align:left"><span style="flex:1"><b>${esc(x.name)}${x.admin?' · Admin':''}</b><small>${x.groups.map(esc).join(', ')||'keine Gruppe'}</small></span><small>Bearbeiten</small></button>`).join('')||'<div class="empty">Noch keine Nutzer.</div>'}</div>
+  <h2 id="uform">${u.edit?'Bearbeiten: '+esc(u.name):'Neuer Nutzer'}</h2>
   <div class="list">
-   ${u.edit?'':`<input id="un" class="inp" placeholder="Name" autocomplete="off" value="${esc(u.name)}">`}
-   <input id="up" class="inp" type="password" placeholder="${u.edit?'Neues Kennwort (leer lassen = unverändert)':'Kennwort (mind. 4 Zeichen)'}" autocomplete="new-password" value="${esc(u.pw)}">
-   <input id="up2" class="inp" type="password" placeholder="Kennwort wiederholen" autocomplete="new-password" value="${esc(u.pw2)}">
+   ${u.edit?'':`<input id="un" class="inp" placeholder="Name (damit meldet sich der Spieler an)" autocomplete="off" value="${esc(u.name)}">
+   <input id="up" class="inp" type="password" placeholder="Kennwort (mind. 8 Zeichen)" autocomplete="new-password" value="${esc(u.pw)}">
+   <input id="up2" class="inp" type="password" placeholder="Kennwort wiederholen" autocomplete="new-password" value="${esc(u.pw2)}">`}
    <div class="proto" style="margin:6px 4px 0">Gruppen (eine oder mehrere)</div>
-   <div class="seat">${Object.keys(S.groups).map(g=>{const on=u.groups.includes(g);return `<button class="item ${on?'on':''}" data-a="ufG" data-g="${esc(g)}"><span class="chk">${on?'✓':''}</span><b>${esc(g)}</b></button>`}).join('')}</div>
+   <div class="seat">${Object.keys(D.groups).map(g=>{const on=u.groups.includes(g);return `<button class="item ${on?'on':''}" data-a="ufG" data-g="${esc(g)}"><span class="chk">${on?'✓':''}</span><b>${esc(g)}</b></button>`}).join('')||'<div class="proto">Erst unter „Gruppen“ eine Gruppe anlegen.</div>'}</div>
+   <button class="item ${u.admin?'on':''}" data-a="ufAdm" style="text-align:left"><span class="chk">${u.admin?'✓':''}</span><span><b>Admin</b><small>darf Nutzer, Gruppen und Blöcke in der Datenbank verwalten</small></span></button>
   </div>
-  ${V.err?`<p class="err">${esc(V.err)}</p>`:''}${V.ok?`<p class="ok">${esc(V.ok)}</p>`:''}
-  <div class="row" style="margin-top:12px">${u.edit?'<button class="btn" data-a="ufNew">Abbrechen</button>':''}<button class="btn pri" data-a="saveUser">${u.edit?'Speichern':'Nutzer anlegen'}</button></div>
-  <p class="proto">Prototyp: Kennwörter liegen hier nur als Prüfsumme in Ihrem Browser. In der echten App übernimmt die Anmeldung von Firebase das Speichern der Kennwörter.</p>`}
+  ${msgs()}
+  <div class="row" style="margin-top:12px">${u.edit?'<button class="btn" data-a="ufNew">Abbrechen</button><button class="btn" data-a="resetPw">Kennwort zurücksetzen</button><button class="btn red" data-a="delUser">Löschen</button>':''}<button class="btn pri" data-a="saveUser" ${V.busy?'disabled':''}>${V.busy?'Bitte warten …':u.edit?'Speichern':'Nutzer anlegen'}</button></div>`}
+function loginV(){head('Doppelkopf Block');
+  return `<div class="login"><h1>Mobiler Doppelkopf-Block</h1><div class="lrow"><div><p>Bitte mit Ihrem Namen anmelden.</p></div>${cards}</div></div>
+  <div class="list" style="max-width:440px"><input id="ln" class="inp" placeholder="Name" autocomplete="username" autocapitalize="words" value="${esc(V.ln||'')}"><input id="lp" class="inp" type="password" placeholder="Kennwort" autocomplete="current-password"><button class="btn pri" data-a="login" ${V.busy?'disabled':''}>${V.busy?'Anmelden …':'Anmelden'}</button></div>
+  ${msgs()}
+  ${CLOUD?'':'<p class="proto">Verbindung wird aufgebaut … Für die erste Anmeldung braucht das Gerät Internet.</p>'}
+  ${V.setupNeeded?'<p class="proto">Es ist noch kein Admin eingerichtet.</p><button class="btn" data-a="toSetup">Ersteinrichtung starten</button>':'<p class="proto">Kennwort vergessen? Bitte beim Admin melden.</p>'}`}
+function setupV(){head('Ersteinrichtung',bBack('toLogin'));
+  return `<p>Sie legen jetzt den ersten Admin an. Mit diesem Namen und Kennwort melden Sie sich künftig an.</p>
+  <div class="list" style="max-width:440px"><input id="sn" class="inp" placeholder="Ihr Name" autocomplete="username"><input id="sp" class="inp" type="password" placeholder="Kennwort (mind. 8 Zeichen)" autocomplete="new-password"><input id="sp2" class="inp" type="password" placeholder="Kennwort wiederholen" autocomplete="new-password"><button class="btn pri" data-a="setupOk" ${V.busy?'disabled':''}>Admin anlegen</button></div>${msgs()}`}
+function pwV(){head('Kennwort ändern',bBack('home'));
+  return `<div class="list" style="max-width:440px"><input id="po" class="inp" type="password" placeholder="Bisheriges Kennwort" autocomplete="current-password"><input id="pn" class="inp" type="password" placeholder="Neues Kennwort (mind. 8 Zeichen)" autocomplete="new-password"><input id="pn2" class="inp" type="password" placeholder="Neues Kennwort wiederholen" autocomplete="new-password"><button class="btn pri" data-a="pwOk" ${V.busy?'disabled':''}>Kennwort ändern</button></div>${msgs()}`}
+function dbloadV(){head('Aus Datenbank laden',bBack('home'));const L=V.list;
+  return `${L&&L.length?'<input id="dq" class="inp" placeholder="Suchen, z. B. Backstubb 2025" autocomplete="off" style="margin-bottom:10px">':''}
+  <div class="list">${L==null?'<div class="empty">Lade Liste …</div>':L.length?L.map(x=>{const t=x.team+' '+localDate(x.datum)+(x.suffix?' '+x.suffix:'');const here=S.blocks.some(b=>b.oldId===x.id);return `<button class="item" data-a="dl" data-id="${esc(x.id)}" data-t="${esc(t.toLowerCase())}" style="text-align:left"><span style="flex:1"><b>${esc(t)}</b><small>${(x.spieler||[]).length} Spieler · ${x.spiele} Spiele${x.locked?' · abgeschlossen':''}${here?' · schon auf diesem Gerät':''}</small></span></button>`}).join(''):'<div class="empty">In der Datenbank liegen noch keine Blöcke Ihrer Gruppen.</div>'}</div>${msgs()}`}
+function bulkV(){head('Alte Blöcke importieren',bBack('home'));
+  return `<p>Wählen Sie eine oder mehrere JSON-Dateien aus der bisherigen App (Block-Exporte) oder einen Gesamt-Export der Cloudant-Datenbank. Die Blöcke werden direkt in die Datenbank hochgeladen. Ein Block, der dort schon liegt, wird ersetzt.</p>
+  <input type="file" id="bulkf" class="inp" accept=".json,application/json" multiple ${V.busy?'disabled':''}>
+  <div class="list" style="margin-top:12px">${(V.log||[]).map(l=>`<div class="item"><span>${esc(l)}</span></div>`).join('')}</div>${V.busy?'<p class="proto">Bitte warten …</p>':''}${msgs()}`}
 function keepUF(){const g=id=>{const e=document.getElementById(id);return e?e.value:null};const n=g('un');if(n!=null)V.uf.name=n;V.uf.pw=g('up')??'';V.uf.pw2=g('up2')??''}
 
 /* ---------- Dialoge ---------- */
@@ -265,8 +273,9 @@ const close=()=>document.getElementById('dlg').innerHTML='';
 
 /* ---------- Render ---------- */
 function render(){
+  if(!SES&&V.view!=='login'&&V.view!=='setup')V={view:'login',setupNeeded:V.setupNeeded};
   const app=document.getElementById('app');
-  app.innerHTML=V.view==='home'?home():V.view==='pick'?pick():V.view==='block'?block():V.view==='game'?editor():V.view==='stats'?stats():V.view==='bilanz'?bilanz():V.view==='groups'?groupsV():V.view==='users'?usersV():chart();
+  app.innerHTML=V.view==='home'?home():V.view==='pick'?pick():V.view==='block'?block():V.view==='game'?editor():V.view==='stats'?stats():V.view==='bilanz'?bilanz():V.view==='groups'?groupsV():V.view==='users'?usersV():V.view==='login'?loginV():V.view==='setup'?setupV():V.view==='pw'?pwV():V.view==='dbload'?dbloadV():V.view==='bulk'?bulkV():chart();
   if(V.view==='chart')drawChart();
 }
 
@@ -296,16 +305,30 @@ function assign(k,n){const g=V.g,f=g.fields;if(f[k].includes(n))return;
   f[k].push(n);const m=lim(k);if(m)while(f[k].length>m)f[k].shift();
   V.err=''}
 function openGame(i){const b=blk();V.gi=i;V.g=i==null?G(0,false,true,{}):JSON.parse(JSON.stringify(b.games[i]));V.sel=null;V.err='';V.view='game'}
+/* Hilfen für Aktionen, die auf die Datenbank warten */
+async function refresh(){D=await CLOUD.directory();store(KDIR,D);const me=D.users.find(u=>u.uid===SES.uid);if(me){SES={uid:me.uid,name:me.name,groups:me.groups,admin:me.admin};store(KSES,SES)}}
+function run(fn,ok){V.err='';V.ok='';V.busy=true;render();
+  Promise.resolve().then(fn).then(()=>{V.busy=false;if(ok)V.ok=ok;render()})
+    .catch(e=>{V.busy=false;V.err=(e&&e.message)||String(e);render()});return 'keep'}
+async function bulk(files){V.log=[];V.busy=true;V.err='';V.ok='';render();let n=0;
+  for(const f of files){let docs;
+    try{const o=JSON.parse(await f.text());docs=Array.isArray(o.rows)?o.rows.map(r=>r.doc).filter(d=>d&&Array.isArray(d.spiele)):Array.isArray(o.docs)?o.docs.filter(d=>Array.isArray(d.spiele)):[o];}
+    catch(e){V.log.push('✗ '+f.name+': keine gültige JSON-Datei');render();continue}
+    for(const o of docs){const t=(o.team||'?')+' '+localDate(o.datum)+(o.suffix?' '+o.suffix:'');
+      try{if(!Array.isArray(o.spiele)||!Array.isArray(o.spieler))throw new Error('kein Spielblock');
+        await CLOUD.uploadBlock(o._id||(uid()+uid()),o,SES.name);n++;V.log.push('✓ '+t)}
+      catch(e){V.log.push('✗ '+t+': '+e.message)}render()}}
+  V.busy=false;V.ok=n+' Block/Blöcke hochgeladen.';render()}
 const A={
   home(){V={view:'home'}},
   toBlock(){V.view='block';close()},
   open(e){V={view:'block',bid:e.dataset.id,filter:''}},
-  newBlock(){V={view:'pick',pick:{group:'Dickworz',order:[],guests:[],fixed:[]}}},
+  newBlock(){const g=myGroups();if(!g.length){sheet('<h2>Keine Gruppe</h2><p>Sie sind noch keiner Gruppe zugeordnet. Bitte beim Admin melden.</p><button class="btn" data-a="closeDlg">OK</button>');return 'keep'}V={view:'pick',pick:{group:g[0],order:[],guests:[],fixed:[]}}},
   seatOn(e){V.pick.order.push(e.dataset.n)},
   seatOff(e){V.pick.order=V.pick.order.filter(x=>x!==e.dataset.n)},
   mv(e){const o=V.pick.order,i=o.indexOf(e.dataset.n),j=i+ +e.dataset.d;if(j<0||j>=o.length||V.pick.fixed.includes(o[j]))return;[o[i],o[j]]=[o[j],o[i]]},
   guest(){let v=document.getElementById('guest').value.trim();if(v&&!/\(G\)$/.test(v))v+='(G)';if(v&&!V.pick.order.includes(v)){V.pick.guests.push(v);V.pick.order.push(v)}},
-  pickOk(){const P=V.pick;if(P.add){const b=blk();b.players=P.order.slice();save();V.view='block'}else{const b={id:uid(),group:P.group,date:today(),players:P.order.slice(),comment:'',closed:false,games:[]};S.blocks.push(b);save();V={view:'block',bid:b.id,filter:''}}},
+  pickOk(){const P=V.pick;if(P.add){const b=blk();b.players=P.order.slice();save();V.view='block'}else{const b={id:uid()+uid(),datum:new Date().toISOString(),group:P.group,date:today(),suffix:'',players:P.order.slice(),comment:'',closed:false,games:[]};S.blocks.push(b);save();V={view:'block',bid:b.id,filter:''}}},
   delBlock(e){const b=S.blocks.find(x=>x.id===e.dataset.id);sheet(`<h2>Block löschen?</h2><p>${esc(title(b))} mit ${b.games.length} Spielen wird von diesem Gerät entfernt.</p><div class="row"><button class="btn" data-a="closeDlg">Abbrechen</button><button class="btn red" data-a="delBlockOk" data-id="${b.id}">Löschen</button></div>`);return 'keep'},
   delBlockOk(e){S.blocks=S.blocks.filter(x=>x.id!==e.dataset.id);save();close()},
   newGame(){openGame(null)},
@@ -331,42 +354,83 @@ const A={
     sheet(`<h2>Geber festlegen</h2><p>Soll <b>${esc(n)}</b> jetzt als Geber markiert werden? Er gibt Spiel ${nr}, danach wandert die Markierung wie gewohnt weiter.</p><div class="row"><button class="btn" data-a="closeDlg">Abbrechen</button><button class="btn pri" data-a="setDealerOk" data-n="${esc(n)}">Ja, als Geber markieren</button></div>`);return 'keep'},
   setDealerOk(e){const b=blk();b.geber=b.geber||{};b.geber[b.games.length]=e.dataset.n;save();close()},
   moveUp(){const b=blk(),i=V.gi;if(!(i>0))return;[b.games[i-1],b.games[i]]=[b.games[i],b.games[i-1]];save();V.gi=i-1;V.err=''},
-  toGroups(){V={view:'groups'};close()},
-  toUsers(){V={view:'users',uf:UF0()};close()},
-  tgEuro(e){const g=S.groups[e.dataset.g];g.euro=!g.euro;save();V.ok='';V.err=''},
-  addGroup(){const v=document.getElementById('ng').value.trim();V.ok='';
+  toGroups(){V={view:'groups'};close();if(CLOUD)return run(refresh)},
+  toUsers(){V={view:'users',uf:UF0()};close();if(CLOUD)return run(refresh)},
+  toBulk(){V={view:'bulk',log:[]};close()},
+  toPw(){V={view:'pw'};close()},
+  toLogin(){V={view:'login',setupNeeded:V.setupNeeded}},
+  toSetup(){V={view:'setup'}},
+  login(){const n=val('ln'),p=document.getElementById('lp').value;V.ln=n;V.ok='';
+    if(!CLOUD){V.err='Keine Verbindung zur Datenbank. Bitte Internet prüfen.';return}
+    if(!n||!p){V.err='Bitte Name und Kennwort eingeben.';return}
+    return run(async()=>{const me=await CLOUD.login(n,p);SES=me;store(KSES,me);try{D=await CLOUD.directory();store(KDIR,D)}catch(e){}V={view:'home'}})},
+  setupOk(){const n=val('sn'),p=document.getElementById('sp').value,p2=document.getElementById('sp2').value;
+    if(!n){V.err='Bitte Ihren Namen eingeben.';return}if(p.length<8){V.err='Das Kennwort braucht mindestens 8 Zeichen.';return}if(p!==p2){V.err='Die beiden Kennwörter stimmen nicht überein.';return}
+    return run(async()=>{const me=await CLOUD.firstAdmin(n,p);SES=me;store(KSES,me);D=await CLOUD.directory();store(KDIR,D);V={view:'groups',ok:'Willkommen! Legen Sie jetzt Ihre Gruppen an.'}})},
+  logout(){close();return run(async()=>{if(CLOUD)await CLOUD.logout();SES=null;store(KSES,null);V={view:'login'}})},
+  pwOk(){const o=document.getElementById('po').value,n=document.getElementById('pn').value,n2=document.getElementById('pn2').value;
+    if(n.length<8){V.err='Das neue Kennwort braucht mindestens 8 Zeichen.';return}if(n!==n2){V.err='Die beiden neuen Kennwörter stimmen nicht überein.';return}if(!CLOUD){V.err='Dafür braucht das Gerät Internet.';return}
+    return run(()=>CLOUD.changePassword(o,n),'Kennwort geändert.')},
+  refreshDir(){close();if(!CLOUD){V.err='Dafür braucht das Gerät Internet.';return}return run(refresh,'Nutzer und Gruppen aktualisiert.')},
+  tgEuro(e){const g=e.dataset.g,on=!D.groups[g].euro;return run(async()=>{await CLOUD.saveGroup(g,{euro:on});await refresh()})},
+  addGroup(){const v=val('ng');V.ok='';
     if(!v){V.err='Bitte einen Namen eingeben.';return}
-    if(Object.keys(S.groups).some(g=>g.toLowerCase()===v.toLowerCase())){V.err='Diese Gruppe gibt es schon.';return}
-    S.groups[v]={euro:false};save();V.err='';V.ok='Gruppe „'+v+'“ angelegt.'},
+    if(v.includes('/')){V.err='Der Name darf keinen Schrägstrich enthalten.';return}
+    if(Object.keys(D.groups).some(g=>g.toLowerCase()===v.toLowerCase())){V.err='Diese Gruppe gibt es schon.';return}
+    return run(async()=>{await CLOUD.saveGroup(v,{euro:false});await refresh()},'Gruppe „'+v+'“ angelegt.')},
   ufG(e){keepUF();const g=e.dataset.g,a=V.uf.groups;V.uf.groups=a.includes(g)?a.filter(x=>x!==g):[...a,g];V.ok=''},
-  editUser(e){const x=S.users.find(u=>u.name===e.dataset.n);V.uf={name:x.name,groups:x.groups.slice(),edit:x.name,pw:'',pw2:''};V.err='';V.ok='';setTimeout(()=>document.getElementById('uform')?.scrollIntoView({block:'start'}),0)},
+  ufAdm(){keepUF();V.uf.admin=!V.uf.admin;V.ok=''},
+  editUser(e){const x=D.users.find(u=>u.uid===e.dataset.u);V.uf={name:x.name,groups:x.groups.slice(),edit:x.uid,admin:x.admin,pw:'',pw2:''};V.err='';V.ok='';setTimeout(()=>document.getElementById('uform')?.scrollIntoView({block:'start'}),0)},
   ufNew(){V.uf=UF0();V.err='';V.ok=''},
-  saveUser(){keepUF();const u=V.uf,name=(u.edit||u.name).trim();V.ok='';
+  saveUser(){keepUF();const u=V.uf,name=u.name.trim();V.ok='';
     if(!name){V.err='Bitte einen Namen eingeben.';return}
-    if(!u.edit&&S.users.some(x=>x.name.toLowerCase()===name.toLowerCase())){V.err='Diesen Nutzer gibt es schon.';return}
-    if((!u.edit||u.pw)&&u.pw.length<4){V.err='Das Kennwort braucht mindestens 4 Zeichen.';return}
-    if(u.pw!==u.pw2){V.err='Die beiden Kennwörter stimmen nicht überein.';return}
-    if(!u.groups.length){V.err='Bitte mindestens eine Gruppe auswählen.';return}
-    const fin=h=>{let x=S.users.find(y=>y.name===name);if(!x){x={name,pw:null,groups:[]};S.users.push(x)}x.groups=u.groups.slice();if(h)x.pw=h;save();
-      V.err='';V.ok=u.edit?'Änderungen für '+name+' gespeichert.':'Nutzer '+name+' angelegt.';V.uf=UF0();render()};
-    if(u.pw)hashPw(u.pw).then(fin);else fin(null);return 'keep'},
+    if(!u.edit){
+      if(D.users.some(x=>CLOUD.slug(x.name)===CLOUD.slug(name))){V.err='Diesen Namen gibt es schon.';return}
+      if(u.pw.length<8){V.err='Das Kennwort braucht mindestens 8 Zeichen.';return}
+      if(u.pw!==u.pw2){V.err='Die beiden Kennwörter stimmen nicht überein.';return}}
+    if(!u.groups.length&&!u.admin){V.err='Bitte mindestens eine Gruppe auswählen.';return}
+    if(u.edit===SES.uid&&!u.admin){V.err='Sie können sich nicht selbst die Admin-Rechte nehmen.';return}
+    return run(async()=>{
+      if(u.edit)await CLOUD.saveUser(u.edit,{groups:u.groups,admin:u.admin});else await CLOUD.createUser(name,u.pw,u.groups,u.admin);
+      await refresh();V.uf=UF0()},u.edit?'Änderungen für '+name+' gespeichert.':'Nutzer '+name+' angelegt. Er meldet sich mit „'+name+'“ und dem Kennwort an.')},
+  delUser(){const u=V.uf;if(u.edit===SES.uid){V.err='Sie können sich nicht selbst löschen.';return}
+    sheet(`<h2>${esc(u.name)} löschen?</h2><p>Das Profil wird entfernt, ${esc(u.name)} kann die App dann nicht mehr nutzen. Seine Spiele in den Blöcken bleiben erhalten.</p><p class="proto">Den Anmelde-Zugang bitte zusätzlich in der Firebase-Konsole löschen (Sicherheit → Authentication → Nutzer).</p><div class="row"><button class="btn" data-a="closeDlg">Abbrechen</button><button class="btn red" data-a="delUserOk">Löschen</button></div>`);return 'keep'},
+  delUserOk(){const u=V.uf;close();return run(async()=>{await CLOUD.deleteUser(u.edit);await refresh();V.uf=UF0()},u.name+' gelöscht.')},
+  resetPw(){const u=V.uf;
+    sheet(`<h2>Kennwort von ${esc(u.name)} zurücksetzen</h2>
+    <p><b>1.</b> In der Firebase-Konsole: <b>Sicherheit → Authentication → Nutzer</b>. Die Zeile mit der Kennung <code>${esc(CLOUD.slug(u.name))}@…</code> suchen, rechts auf ⋮ und <b>„Konto löschen“</b>.</p>
+    <p><b>2.</b> Danach hier auf „Weiter“ tippen. ${esc(u.name)} wird mit denselben Gruppen neu angelegt, Sie vergeben nur ein neues Kennwort. Seine Spiele bleiben erhalten.</p>
+    <div class="row"><button class="btn" data-a="closeDlg">Abbrechen</button><button class="btn pri" data-a="resetPwOk">Weiter</button></div>`);return 'keep'},
+  resetPwOk(){const u=V.uf;close();return run(async()=>{await CLOUD.deleteUser(u.edit);await refresh();V.uf={name:u.name,groups:u.groups,edit:null,admin:u.admin,pw:'',pw2:''}},'Jetzt ein neues Kennwort für '+u.name+' eingeben und „Nutzer anlegen“ tippen.')},
   delGame(){sheet(`<h2>Spiel ${V.gi+1} löschen?</h2><div class="row"><button class="btn" data-a="closeDlg">Abbrechen</button><button class="btn red" data-a="delGameOk">Löschen</button></div>`);return 'keep'},
   delGameOk(){blk().games.splice(V.gi,1);save();close();V.view='block'},
   menuBlock(){const b=blk();sheet(`<h2>${esc(title(b))}</h2><div class="menu">
     <button data-a="toBlock">Spielzettel</button><button data-a="toStats">Statistik</button><button data-a="toBilanz">Bilanz</button><button data-a="toChart">Chart</button><hr>
     <button data-a="comment">Kommentar</button><button data-a="addPlayer" ${b.closed?'disabled':''}>Spieler aufnehmen</button><button data-a="toggleClose">${b.closed?'Block aufschließen':'Block abschließen'}</button><hr>
-    <button data-a="export">Block exportieren (JSON)</button><button data-a="upload">In Datenbank hochladen (Admin)</button><hr><button data-a="home">Hauptmenü</button></div>`);return 'keep'},
-  menuHome(){sheet(`<h2>Menü</h2><div class="menu"><button data-a="toGroups">Gruppen-Einstellungen (Admin)</button><button data-a="toUsers">Nutzer anlegen (Admin)</button><button data-a="soon" data-t="Passwort ändern">Passwort ändern</button><button data-a="resetDemo">Beispieldaten zurücksetzen</button><button data-a="soon" data-t="Abmelden">Abmelden</button></div>`);return 'keep'},
-  soon(e){sheet(`<h2>${esc(e.dataset.t)}</h2><p>Kommt in der echten App mit Login und Datenbank.</p><button class="btn" data-a="closeDlg">OK</button>`);return 'keep'},
-  dbLoad(){sheet('<h2>Aus Datenbank laden</h2><p>Hier erscheinen in der echten App alle Blöcke Ihrer Gruppen aus der Datenbank. Ein Tipp lädt den Block aufs Gerät.</p><button class="btn" data-a="closeDlg">OK</button>');return 'keep'},
-  upload(){sheet('<h2>In Datenbank hochladen</h2><p>Die manuelle Synchronisation kommt mit der Datenbank-Anbindung.</p><button class="btn" data-a="closeDlg">OK</button>');return 'keep'},
-  resetDemo(){S={blocks:[sample()]};seedAdmin();save();close();V={view:'home'}},
+    <button data-a="export">Block exportieren (JSON)</button>${SES&&SES.admin?'<button data-a="upload">In Datenbank hochladen</button>':''}<hr><button data-a="home">Hauptmenü</button></div>`);return 'keep'},
+  menuHome(){const a=SES&&SES.admin;sheet(`<h2>Menü</h2><div class="menu">
+    ${a?'<button data-a="toGroups">Gruppen (Admin)</button><button data-a="toUsers">Nutzer (Admin)</button><button data-a="toBulk">Alte Blöcke importieren (Admin)</button><hr>':''}
+    <button data-a="toPw">Kennwort ändern</button><button data-a="refreshDir">Nutzer und Gruppen aktualisieren</button><hr><button data-a="logout">Abmelden</button></div>`);return 'keep'},
+  dbLoad(){close();if(!CLOUD){sheet('<h2>Keine Verbindung</h2><p>Zum Laden aus der Datenbank braucht das Gerät Internet.</p><button class="btn" data-a="closeDlg">OK</button>');return 'keep'}
+    V={view:'dbload',list:null};return run(async()=>{V.list=await CLOUD.listBlocks(SES)})},
+  dl(e){const id=e.dataset.id,here=S.blocks.find(b=>b.oldId===id);
+    if(here&&!e.dataset.force){sheet(`<h2>Block überschreiben?</h2><p>${esc(title(here))} liegt schon auf diesem Gerät. Mit der Fassung aus der Datenbank ersetzen? Änderungen, die nur auf diesem Gerät gemacht wurden, gehen dabei verloren.</p><div class="row"><button class="btn" data-a="closeDlg">Abbrechen</button><button class="btn red" data-a="dl" data-id="${esc(id)}" data-force="1">Ersetzen</button></div>`);return 'keep'}
+    close();return run(async()=>{const b=fromOld(await CLOUD.getBlock(id));b.oldId=id;const i=S.blocks.findIndex(x=>x.oldId===id);if(i>=0){b.id=S.blocks[i].id;S.blocks[i]=b}else S.blocks.push(b);save();V={view:'block',bid:b.id,filter:''}})},
+  upload(){if(!SES.admin)return;const b=blk();
+    sheet(`<h2>In Datenbank hochladen?</h2><p>${esc(title(b))} mit ${b.games.length} Spielen wird in die Datenbank geladen. Eine dort vorhandene Fassung wird ersetzt.</p><div class="row"><button class="btn" data-a="closeDlg">Abbrechen</button><button class="btn pri" data-a="uploadOk">Hochladen</button></div>`);return 'keep'},
+  uploadOk(){const b=blk(),id=b.oldId||b.id;
+    if(!CLOUD){sheet('<h2>Keine Verbindung</h2><p>Zum Hochladen braucht das Gerät Internet.</p><button class="btn" data-a="closeDlg">OK</button>');return 'keep'}
+    sheet('<h2>Lade hoch …</h2><p>Bitte warten.</p>');
+    CLOUD.uploadBlock(id,toOld(b),SES.name).then(()=>{b.oldId=id;save();sheet(`<h2>Hochgeladen</h2><p>${esc(title(b))} ist jetzt in der Datenbank.</p><button class="btn pri" data-a="closeDlg">OK</button>`)})
+      .catch(e=>sheet(`<h2>Hat nicht geklappt</h2><p>${esc(e.message)}</p><button class="btn" data-a="closeDlg">OK</button>`));return 'keep'},
   toStats(){V.view='stats';close()},toBilanz(){V.view='bilanz';close()},toChart(){V.view='chart';close()},
   toggleClose(){const b=blk();b.closed=!b.closed;save();close();V.view='block'},
   addPlayer(){const b=blk();close();V.view='pick';V.pick={add:true,group:b.group,order:b.players.slice(),guests:[],fixed:b.players.slice()}},
   comment(){const b=blk();sheet(`<h2>Kommentar</h2><textarea id="cmt" class="inp" style="font:16px Barlow,sans-serif;min-height:110px">${esc(b.comment)}</textarea><div class="row" style="margin-top:10px"><button class="btn" data-a="closeDlg">Abbrechen</button><button class="btn pri" data-a="commentOk">Speichern</button></div>`);return 'keep'},
   commentOk(){blk().comment=document.getElementById('cmt').value.trim();save();close()},
-  export(){const b=blk();sheet(`<h2>Export</h2><p class="proto">Im Format der bisherigen App. In der echten App wird eine .json-Datei heruntergeladen, hier: kopieren.</p><textarea id="exp" class="inp" readonly>${esc(JSON.stringify(toOld(b),null,4))}</textarea><div class="row" style="margin-top:10px"><button class="btn pri" data-a="copy">Kopieren</button><button class="btn" data-a="closeDlg">Schließen</button><span id="cpd" class="proto"></span></div>`);return 'keep'},
+  export(){const b=blk(),txt=JSON.stringify(toOld(b),null,4),fn=('DoppelKopf_'+b.group+'_'+b.date+(b.suffix?'_'+b.suffix:'')+'.json').replace(/[^\w.\-äöüÄÖÜß]/g,'_');
+    try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download=fn;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}catch(e){}
+    sheet(`<h2>Export</h2><p>Die Datei <b>${esc(fn)}</b> wird heruntergeladen (Format der bisherigen App). Falls nicht, hier kopieren:</p><textarea id="exp" class="inp" readonly>${esc(txt)}</textarea><div class="row" style="margin-top:10px"><button class="btn pri" data-a="copy">Kopieren</button><button class="btn" data-a="closeDlg">Schließen</button><span id="cpd" class="proto"></span></div>`);return 'keep'},
   copy(){const t=document.getElementById('exp').value;navigator.clipboard?.writeText(t).then(()=>{document.getElementById('cpd').textContent='Kopiert.'}).catch(()=>{document.getElementById('exp').select();document.getElementById('cpd').textContent='Bitte manuell kopieren.'});return 'keep'},
   import(){sheet(`<h2>Spielblock aus Datei laden</h2><input type="file" id="file" accept=".json,application/json" class="inp"><p class="proto">oder JSON einfügen:</p><textarea id="imp" class="inp"></textarea><p id="ie" class="err"></p><div class="row"><button class="btn" data-a="closeDlg">Abbrechen</button><button class="btn pri" data-a="importOk">Laden</button></div>`);
     document.getElementById('file').addEventListener('change',ev=>{const f=ev.target.files[0];if(f)f.text().then(t=>document.getElementById('imp').value=t)});return 'keep'},
@@ -374,7 +438,6 @@ const A={
       if(Array.isArray(o.spiele)&&Array.isArray(o.spieler))b=fromOld(o);
       else if(Array.isArray(o.players)&&Array.isArray(o.games)){b=o;b.id=uid();b.games.forEach(g=>{g.fields=Object.assign(emptyF(),g.fields||{})})}
       else throw 0;
-      if(b.group&&!S.groups[b.group])S.groups[b.group]={euro:false};
       S.blocks.push(b);save();close();V={view:'block',bid:b.id,filter:''}}
     catch(e){document.getElementById('ie').textContent='Das ist kein Spielblock in diesem Format.';return 'keep'}},
   closeDlg(){close();return 'keep'}
@@ -386,8 +449,9 @@ document.addEventListener('click',e=>{
   if(el&&!el.classList.contains('ov')){const f=A[el.dataset.a];if(f){const r=f(el);if(r!=='keep')render();else if(el.dataset.a==='closeDlg'||el.dataset.a==='delBlockOk'||el.dataset.a==='commentOk')render();return}}
   if(V.view==='game'){const fd=e.target.closest('.field');if(fd&&V.sel){assign(fd.dataset.f,V.sel);render()}}
 });
-document.addEventListener('change',e=>{const k=e.target.dataset.ch;if(k==='flt'){V.filter=e.target.value;render()}if(k==='grp'){V.pick.group=e.target.value;V.pick.order=[];render()}});
-document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&V.view==='game'){const c=e.target.closest?.('.chip');if(c){V.sel=V.sel===c.dataset.p?null:c.dataset.p;render();e.preventDefault()}const fd=e.target.closest?.('.field');if(fd&&V.sel&&e.target===fd){assign(fd.dataset.f,V.sel);render();e.preventDefault()}}});
+document.addEventListener('change',e=>{if(e.target.id==='bulkf'&&e.target.files.length&&CLOUD){bulk([...e.target.files]);return}const k=e.target.dataset.ch;if(k==='flt'){V.filter=e.target.value;render()}if(k==='grp'){V.pick.group=e.target.value;V.pick.order=[];render()}});
+document.addEventListener('input',e=>{if(e.target.id==='dq'){const q=e.target.value.toLowerCase().split(/\s+/).filter(Boolean);document.querySelectorAll('[data-a=dl]').forEach(x=>{x.hidden=!q.every(w=>x.dataset.t.includes(w))})}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches?.('input')){const go={ln:'login',lp:'login',sn:'setupOk',sp:'setupOk',sp2:'setupOk',po:'pwOk',pn:'pwOk',pn2:'pwOk',ng:'addGroup'}[e.target.id];if(go){e.preventDefault();const r=A[go]({dataset:{}});if(r!=='keep')render();return}}if((e.key==='Enter'||e.key===' ')&&V.view==='game'){const c=e.target.closest?.('.chip');if(c){V.sel=V.sel===c.dataset.p?null:c.dataset.p;render();e.preventDefault()}const fd=e.target.closest?.('.field');if(fd&&V.sel&&e.target===fd){assign(fd.dataset.f,V.sel);render();e.preventDefault()}}});
 
 /* Drag & Drop per Finger/Maus */
 let drag=null;
@@ -398,6 +462,17 @@ document.addEventListener('pointermove',e=>{if(!drag)return;if(!drag.on&&Math.hy
 const endDrag=e=>{if(!drag)return;const d=drag;drag=null;if(d.on){d.gh.remove();const f=document.elementFromPoint(e.clientX,e.clientY)?.closest('.field');if(f)assign(f.dataset.f,d.n);render()}else{V.sel=V.sel===d.n?null:d.n;render()}};
 document.addEventListener('pointerup',endDrag);
 document.addEventListener('pointercancel',()=>{if(drag?.gh)drag.gh.remove();drag=null;document.querySelectorAll('.field.drop').forEach(x=>x.classList.remove('drop'))});
+
+/* Datenbank-Baustein anbinden (lädt im Hintergrund; ohne Internet arbeitet die App mit den gespeicherten Daten weiter) */
+function cloudReady(){CLOUD=window.Cloud;
+  CLOUD.onAuth(async u=>{
+    if(!u){if(SES){SES=null;store(KSES,null)}V={view:'login'};render();
+      CLOUD.setupNeeded().then(x=>{V.setupNeeded=x;if(V.view==='login')render()}).catch(()=>{});return}
+    try{const me=await CLOUD.me();SES=me;store(KSES,me);D=await CLOUD.directory();store(KDIR,D)}
+    catch(e){if(e.code==='no-profile'){await CLOUD.logout();return}}
+    if(V.view==='login'||V.view==='setup')V={view:'home'};render()});
+  render()}
+if(window.Cloud)cloudReady();else window.addEventListener('doko-cloud',cloudReady,{once:true});
 
 render();
 }
