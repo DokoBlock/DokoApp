@@ -262,9 +262,10 @@ function dbloadV(){head('Aus Datenbank laden',bBack('home'));const L=V.list;
   return `${L&&L.length?'<input id="dq" class="inp" placeholder="Suchen, z. B. Backstubb 2025" autocomplete="off" style="margin-bottom:10px">':''}
   <div class="list">${L==null?'<div class="empty">Lade Liste …</div>':L.length?L.map(x=>{const t=x.team+' '+localDate(x.datum)+(x.suffix?' '+x.suffix:'');const here=S.blocks.some(b=>b.oldId===x.id);return `<button class="item" data-a="dl" data-id="${esc(x.id)}" data-t="${esc(t.toLowerCase())}" style="text-align:left"><span style="flex:1"><b>${esc(t)}</b><small>${(x.spieler||[]).length} Spieler · ${x.spiele} Spiele${x.locked?' · abgeschlossen':''}${here?' · schon auf diesem Gerät':''}</small></span></button>`}).join(''):'<div class="empty">In der Datenbank liegen noch keine Blöcke Ihrer Gruppen.</div>'}</div>${msgs()}`}
 function bulkV(){head('Alte Blöcke importieren',bBack('home'));
-  return `<p>Wählen Sie eine oder mehrere JSON-Dateien aus der bisherigen App (Block-Exporte) oder einen Gesamt-Export der Cloudant-Datenbank. Die Blöcke werden direkt in die Datenbank hochgeladen. Ein Block, der dort schon liegt, wird ersetzt.</p>
+  return `<p>Wählen Sie eine oder mehrere JSON-Dateien aus: einzelne Block-Exporte, eine Liste aller Blöcke einer Gruppe oder einen Gesamt-Export der Cloudant-Datenbank. Die Blöcke werden direkt in die Datenbank hochgeladen. Doppelte Blöcke (gleicher Inhalt am gleichen Tag, nur andere Block-ID) werden erkannt und übersprungen, auch wenn sie schon in der Datenbank liegen.</p>
   <input type="file" id="bulkf" class="inp" accept=".json,application/json" multiple ${V.busy?'disabled':''}>
-  <div class="list" style="margin-top:12px">${(V.log||[]).map(l=>`<div class="item"><span>${esc(l)}</span></div>`).join('')}</div>${V.busy?'<p class="proto">Bitte warten …</p>':''}${msgs()}`}
+  ${V.busy?`<p class="proto">${esc(V.prog||'Bitte warten …')} Bitte die Seite offen lassen.</p>`:''}${msgs()}
+  <div class="list" style="margin-top:12px">${(V.log||[]).map(l=>`<div class="item"><span>${esc(l)}</span></div>`).join('')}</div>`}
 function keepUF(){const g=id=>{const e=document.getElementById(id);return e?e.value:null};const n=g('un');if(n!=null)V.uf.name=n;V.uf.pw=g('up')??'';V.uf.pw2=g('up2')??''}
 
 /* ---------- Dialoge ---------- */
@@ -305,20 +306,37 @@ function assign(k,n){const g=V.g,f=g.fields;if(f[k].includes(n))return;
   f[k].push(n);const m=lim(k);if(m)while(f[k].length>m)f[k].shift();
   V.err=''}
 function openGame(i){const b=blk();V.gi=i;V.g=i==null?G(0,false,true,{}):JSON.parse(JSON.stringify(b.games[i]));V.sel=null;V.err='';V.view='game'}
+/* Fingerabdruck eines Blocks: gleicher Inhalt am gleichen Tag = Duplikat (Block-ID und Uhrzeit zählen nicht) */
+function canon(v){return Array.isArray(v)?'['+v.map(canon).join(',')+']':v&&typeof v==='object'?'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canon(v[k])).join(',')+'}':JSON.stringify(v)}
+async function fingerprint(o){const c={};for(const k in o)if(!['_id','_rev','datum','hochgeladen'].includes(k))c[k]=o[k];c.tag=String(o.datum||'').slice(0,10);
+  const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(canon(c)));return [...new Uint8Array(h)].slice(0,16).map(x=>x.toString(16).padStart(2,'0')).join('')}
 /* Hilfen für Aktionen, die auf die Datenbank warten */
 async function refresh(){D=await CLOUD.directory();store(KDIR,D);const me=D.users.find(u=>u.uid===SES.uid);if(me){SES={uid:me.uid,name:me.name,groups:me.groups,admin:me.admin};store(KSES,SES)}}
 function run(fn,ok){V.err='';V.ok='';V.busy=true;render();
   Promise.resolve().then(fn).then(()=>{V.busy=false;if(ok)V.ok=ok;render()})
     .catch(e=>{V.busy=false;V.err=(e&&e.message)||String(e);render()});return 'keep'}
-async function bulk(files){V.log=[];V.busy=true;V.err='';V.ok='';render();let n=0;
-  for(const f of files){let docs;
-    try{const o=JSON.parse(await f.text());docs=Array.isArray(o.rows)?o.rows.map(r=>r.doc).filter(d=>d&&Array.isArray(d.spiele)):Array.isArray(o.docs)?o.docs.filter(d=>Array.isArray(d.spiele)):[o];}
-    catch(e){V.log.push('✗ '+f.name+': keine gültige JSON-Datei');render();continue}
-    for(const o of docs){const t=(o.team||'?')+' '+localDate(o.datum)+(o.suffix?' '+o.suffix:'');
-      try{if(!Array.isArray(o.spiele)||!Array.isArray(o.spieler))throw new Error('kein Spielblock');
-        await CLOUD.uploadBlock(o._id||(uid()+uid()),o,SES.name);n++;V.log.push('✓ '+t)}
-      catch(e){V.log.push('✗ '+t+': '+e.message)}render()}}
-  V.busy=false;V.ok=n+' Block/Blöcke hochgeladen.';render()}
+/* Import: einzelne Blöcke, Listen von Blöcken (Gruppen-Export) oder Cloudant-Gesamtexport; Duplikate werden übersprungen */
+async function bulk(files){V.log=[];V.busy=true;V.err='';V.ok='';V.prog='Lese Dateien …';render();
+  let all=[];
+  for(const f of files){
+    try{const o=JSON.parse(await f.text());
+      const list=Array.isArray(o)?o:Array.isArray(o.rows)?o.rows.map(r=>r.doc):Array.isArray(o.docs)?o.docs:[o];
+      const ok=list.filter(d=>d&&Array.isArray(d.spiele)&&Array.isArray(d.spieler));
+      if(list.length>ok.length)V.log.push('Hinweis: '+(list.length-ok.length)+' Einträge in '+f.name+' sind keine Spielblöcke und werden ignoriert.');
+      all.push(...ok)}
+    catch(e){V.log.push('✗ '+f.name+': keine gültige JSON-Datei')}}
+  let n=0,dup=0,err=0;
+  try{
+    V.prog='Prüfe, was schon in der Datenbank liegt …';render();
+    const known=new Map();(await CLOUD.listBlocks(SES)).forEach(x=>{if(x.fp)known.set(x.fp,x.id)});
+    for(let i=0;i<all.length;i++){const o=all[i],t=(o.team||'?')+' '+localDate(o.datum)+(o.suffix?' '+o.suffix:'');
+      V.prog=`Block ${i+1} von ${all.length} …`;if(i%5===0)render();
+      try{const fp=await fingerprint(o);
+        if(known.has(fp)){dup++;V.log.push('↷ '+t+': schon vorhanden, übersprungen');continue}
+        await CLOUD.uploadBlock(o._id||('fp-'+fp),o,SES.name,fp);known.set(fp,o._id);n++}
+      catch(e){err++;V.log.push('✗ '+t+': '+e.message)}}
+  }catch(e){V.err=e.message}
+  V.busy=false;V.prog='';V.ok=`${n} Blöcke importiert, ${dup} Duplikate übersprungen${err?', '+err+' Fehler':''}.`;render()}
 const A={
   home(){V={view:'home'}},
   toBlock(){V.view='block';close()},
@@ -421,7 +439,7 @@ const A={
   uploadOk(){const b=blk(),id=b.oldId||b.id;
     if(!CLOUD){sheet('<h2>Keine Verbindung</h2><p>Zum Hochladen braucht das Gerät Internet.</p><button class="btn" data-a="closeDlg">OK</button>');return 'keep'}
     sheet('<h2>Lade hoch …</h2><p>Bitte warten.</p>');
-    CLOUD.uploadBlock(id,toOld(b),SES.name).then(()=>{b.oldId=id;save();sheet(`<h2>Hochgeladen</h2><p>${esc(title(b))} ist jetzt in der Datenbank.</p><button class="btn pri" data-a="closeDlg">OK</button>`)})
+    fingerprint(toOld(b)).then(fp=>CLOUD.uploadBlock(id,toOld(b),SES.name,fp)).then(()=>{b.oldId=id;save();sheet(`<h2>Hochgeladen</h2><p>${esc(title(b))} ist jetzt in der Datenbank.</p><button class="btn pri" data-a="closeDlg">OK</button>`)})
       .catch(e=>sheet(`<h2>Hat nicht geklappt</h2><p>${esc(e.message)}</p><button class="btn" data-a="closeDlg">OK</button>`));return 'keep'},
   toStats(){V.view='stats';close()},toBilanz(){V.view='bilanz';close()},toChart(){V.view='chart';close()},
   toggleClose(){const b=blk();b.closed=!b.closed;save();close();V.view='block'},
