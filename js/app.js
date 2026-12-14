@@ -96,12 +96,16 @@ const bBack=a=>`<button class="ib" data-a="${a}" aria-label="Zurück">${ic.back}
 /* ---------- Hauptmenü ---------- */
 function home(){
   head('Doppelkopf Block','',`<button class="ib" data-a="menuHome" aria-label="Menü">${ic.menu}</button>`);
-  const bl=[...S.blocks].sort((a,b)=>b.date.localeCompare(a.date));
   return `<div class="login"><h1>Mobiler Doppelkopf-Block</h1><div class="lrow"><div><p>Angemeldet als: <b>${esc(SES.name)}</b>${SES.admin?' (Admin)':''}</p><p>Gruppen: ${myGroups().map(esc).join(', ')||'–'}</p></div>${cards}</div></div>
-  <div class="row"><button class="btn pri" data-a="newBlock">Neuen Spielblock anlegen</button><button class="btn" data-a="import">Aus Datei laden</button><button class="btn" data-a="dbLoad">Aus Datenbank laden</button></div>
-  <h2>Spielblöcke auf diesem Gerät</h2>
-  <div class="list">${bl.length?bl.map(b=>{const t=totals(b);const lead=Object.entries(t).sort((a,c)=>c[1]-a[1])[0];return `<div class="item"><button class="grow" data-a="open" data-id="${b.id}"><b>${esc(title(b))}${b.closed?' · abgeschlossen':''}</b><small>${b.players.length} Spieler · ${b.games.length} Spiele${lead&&b.games.length?' · vorn: '+esc(lead[0])+' ('+lead[1]+')':''}</small></button><button class="btn" data-a="delBlock" data-id="${b.id}" aria-label="Löschen">Löschen</button></div>`}).join(''):'<div class="empty">Noch keine Spielblöcke.</div>'}</div>
-  ${msgs()}<p class="proto">Die Blöcke auf diesem Gerät gehen auch ohne Internet.${SES.admin?' In die Datenbank kommen sie über „In Datenbank hochladen“ im Menü des Blocks.':''}</p>`;
+  <div class="tiles"><button class="btn pri" data-a="newBlock">Neuen Spielblock anlegen</button><button class="btn pri" data-a="toLocal">Spielblock öffnen</button><button class="btn" data-a="import">Spielblock aus Datei laden</button><button class="btn" data-a="dbLoad">Spielblock aus DB laden</button></div>
+  ${msgs()}<p class="proto" style="text-align:center">${S.blocks.length} ${S.blocks.length===1?'Spielblock':'Spielblöcke'} auf diesem Gerät. Sie gehen auch ohne Internet.</p>`;
+}
+
+/* ---------- Spielblöcke auf diesem Gerät ---------- */
+function localV(){head('Spielblock öffnen',bBack('home'));
+  const bl=[...S.blocks].sort((a,b)=>(b.date+(b.suffix||'')).localeCompare(a.date+(a.suffix||'')));
+  return `${bl.length?`<input id="dq" class="inp" placeholder="Suchen, z. B. Backstubb 2025" autocomplete="off" value="${esc(V.q||'')}" style="margin-bottom:6px"><p class="proto" id="dqn"></p>`:''}${msgs()}
+  <div class="list">${bl.length?bl.map(b=>{const t=totals(b);const lead=Object.entries(t).sort((a,c)=>c[1]-a[1])[0];return `<div class="item dbi" data-t="${esc((title(b)+' '+b.players.join(' ')+' '+(b.comment||'')).toLowerCase())}"><button class="grow" data-a="open" data-id="${b.id}"><b>${esc(title(b))}${b.closed?' · abgeschlossen':''}</b><small>${b.players.length} Spieler · ${b.games.length} Spiele${lead&&b.games.length?' · vorn: '+esc(lead[0])+' ('+lead[1]+')':''}</small></button><button class="btn" data-a="delBlock" data-id="${b.id}" aria-label="Löschen">Löschen</button></div>`}).join(''):'<div class="empty">Noch keine Spielblöcke auf diesem Gerät. Legen Sie einen neuen an oder laden Sie einen aus der Datenbank.</div>'}</div>`;
 }
 
 /* ---------- Spielerwahl (neuer Block / Spieler hinzufügen) ---------- */
@@ -292,9 +296,9 @@ const close=()=>document.getElementById('dlg').innerHTML='';
 function render(){
   if(!SES&&V.view!=='login'&&V.view!=='setup')V={view:'login',setupNeeded:V.setupNeeded};
   const app=document.getElementById('app');
-  app.innerHTML=V.view==='home'?home():V.view==='pick'?pick():V.view==='block'?block():V.view==='game'?editor():V.view==='stats'?stats():V.view==='bilanz'?bilanz():V.view==='groups'?groupsV():V.view==='users'?usersV():V.view==='login'?loginV():V.view==='setup'?setupV():V.view==='pw'?pwV():V.view==='dbload'?dbloadV():V.view==='bulk'?bulkV():chart();
+  app.innerHTML=V.view==='home'?home():V.view==='pick'?pick():V.view==='block'?block():V.view==='game'?editor():V.view==='stats'?stats():V.view==='bilanz'?bilanz():V.view==='groups'?groupsV():V.view==='users'?usersV():V.view==='login'?loginV():V.view==='setup'?setupV():V.view==='pw'?pwV():V.view==='dbload'?dbloadV():V.view==='bulk'?bulkV():V.view==='local'?localV():chart();
   if(V.view==='chart')drawChart();
-  if(V.view==='dbload')applyFilter();
+  if(V.view==='dbload'||V.view==='local')applyFilter();
 }
 
 /* ---------- Aktionen ---------- */
@@ -401,6 +405,7 @@ const A={
   moveUp(){const b=blk(),i=V.gi;if(!(i>0))return;[b.games[i-1],b.games[i]]=[b.games[i],b.games[i-1]];save();V.gi=i-1;V.err=''},
   toGroups(){V={view:'groups'};close();if(CLOUD)return run(refresh)},
   toUsers(){V={view:'users',uf:UF0()};close();if(CLOUD)return run(refresh)},
+  toLocal(){V={view:'local',q:''}},
   toBulk(){V={view:'bulk',log:[]};close()},
   toPw(){V={view:'pw'};close()},
   toLogin(){V={view:'login',setupNeeded:V.setupNeeded}},
@@ -549,7 +554,7 @@ bootStorage();
 
 /* Offline-Unterstützung: Service Worker registrieren */
 /* Neue Versionen: Der Service Worker lädt sie im Hintergrund, die App zeigt dann einen Hinweis zum Neuladen */
-const APP_VERSION='v8';
+const APP_VERSION='v9';
 function showUpdate(){if(document.getElementById('upd'))return;const b=document.createElement('button');b.id='upd';b.className='upd';
   b.textContent='Neue Version verfügbar – hier tippen zum Laden';b.addEventListener('click',()=>location.reload());document.body.appendChild(b)}
 if('serviceWorker' in navigator&&location.protocol==='https:'){
