@@ -1,5 +1,5 @@
 /* Doppelkopf Block – App (Stand: aus dem Prototyp übernommen, ohne Datenbank) */
-const APP_VERSION='v14',APP_DATE='14.12.2026';   // bei jeder neuen Version anpassen (und VERSION in sw.js)
+const APP_VERSION='v15',APP_DATE='14.12.2026';   // bei jeder neuen Version anpassen (und VERSION in sw.js)
 {
 const KEY='doko-app-v1',KDIR='doko-dir',KSES='doko-session';
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
@@ -343,6 +343,14 @@ async function fingerprint(o){const c={};for(const k in o)if(!['_id','_rev','dat
 /* Altdaten säubern: Firestore erlaubt keine Listen in Listen (z. B. braut: [["Frank"]] → ["Frank"]) */
 function flatArrays(v,cnt){if(Array.isArray(v)){if(v.some(Array.isArray)){cnt.n++;v=v.flat(Infinity)}return v.map(x=>flatArrays(x,cnt))}
   if(v&&typeof v==='object'){const o={};for(const k in v)o[k]=flatArrays(v[k],cnt);return o}return v}
+/* Mehrere Blöcke einer Gruppe am selben Tag: T1, T2, … – erst ab dem zweiten Block.
+   Der bisher einzige Block des Tages bekommt dann nachträglich T1, der neue T2 usw. */
+function dayNumber(group,date){
+  const same=S.blocks.filter(x=>x.group===group&&x.date===date).sort((a,b)=>String(a.datum).localeCompare(String(b.datum)));
+  if(!same.length)return '';
+  const used=new Set(same.map(x=>(/^T(\d+)$/.exec(x.suffix||'')||[])[1]).filter(Boolean).map(Number));
+  same.filter(x=>!x.suffix).forEach(x=>{let k=1;while(used.has(k))k++;x.suffix='T'+k;used.add(k)});
+  return 'T'+(Math.max(0,...used)+1)}
 /* Hilfen für Aktionen, die auf die Datenbank warten */
 async function refresh(){D=await CLOUD.directory();store(KDIR,D);const me=D.users.find(u=>u.uid===SES.uid);if(me){SES={uid:me.uid,name:me.name,groups:me.groups,admin:me.admin};store(KSES,SES)}}
 function run(fn,ok){V.err='';V.ok='';V.done='';V.busy=true;render();
@@ -390,7 +398,7 @@ const A={
   seatOff(e){V.pick.order=V.pick.order.filter(x=>x!==e.dataset.n)},
   mv(e){const o=V.pick.order,i=o.indexOf(e.dataset.n),j=i+ +e.dataset.d;if(j<0||j>=o.length)return;[o[i],o[j]]=[o[j],o[i]]},
   guest(){let v=document.getElementById('guest').value.trim();if(v&&!/\(G\)$/.test(v))v+='(G)';if(v&&!V.pick.order.includes(v)){V.pick.guests.push(v);V.pick.order.push(v)}},
-  pickOk(){const P=V.pick;if(P.add){const b=blk(),cur=b.players[dealerAt(b,b.games.length)];b.players=P.order.slice();if(cur&&b.players[dealerAt(b,b.games.length)]!==cur){b.geber=b.geber||{};b.geber[b.games.length]=cur}save();V.view='block'}else{const b={id:uid()+uid(),datum:new Date().toISOString(),group:P.group,date:today(),suffix:'',players:P.order.slice(),comment:'',closed:false,games:[]};S.blocks.push(b);save();V={view:'block',bid:b.id,filter:''}}},
+  pickOk(){const P=V.pick;if(P.add){const b=blk(),cur=b.players[dealerAt(b,b.games.length)];b.players=P.order.slice();if(cur&&b.players[dealerAt(b,b.games.length)]!==cur){b.geber=b.geber||{};b.geber[b.games.length]=cur}save();V.view='block'}else{const b={id:uid()+uid(),datum:new Date().toISOString(),group:P.group,date:today(),suffix:dayNumber(P.group,today()),players:P.order.slice(),comment:'',closed:false,games:[]};S.blocks.push(b);save();V={view:'block',bid:b.id,filter:''}}},
   delBlock(e){const b=S.blocks.find(x=>x.id===e.dataset.id);sheet(`<h2>Block löschen?</h2><p>${esc(title(b))} mit ${b.games.length} Spielen wird von diesem Gerät entfernt.</p><div class="row"><button class="btn" data-a="closeDlg">Abbrechen</button><button class="btn red" data-a="delBlockOk" data-id="${b.id}">Löschen</button></div>`);return 'keep'},
   delBlockOk(e){S.blocks=S.blocks.filter(x=>x.id!==e.dataset.id);save();close()},
   newGame(){openGame(null)},
