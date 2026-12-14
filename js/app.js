@@ -579,10 +579,6 @@ function cloudReady(){CLOUD=window.Cloud;
     if(V.view==='login'||V.view==='setup')V={view:'home'};render()});
   render()}
 if(window.Cloud)cloudReady();else window.addEventListener('doko-cloud',cloudReady,{once:true});
-/* Nutzer und Gruppen still im Hintergrund aktualisieren, wenn die App wieder in den Vordergrund kommt (höchstens alle 5 Minuten) */
-let lastDir=Date.now();
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible'||!CLOUD||!SES||Date.now()-lastDir<5*60*1000)return;
-  lastDir=Date.now();refresh().then(()=>{if(['home','pick','groups','users'].includes(V.view)&&!V.busy)render()}).catch(()=>{})});
 
 render();
 bootStorage();
