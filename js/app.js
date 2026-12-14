@@ -455,8 +455,13 @@ const A={
     <button data-a="export">Block exportieren (JSON)</button>${SES&&SES.admin?'<button data-a="upload">In Datenbank hochladen</button>':''}<hr><button data-a="home">Hauptmenü</button></div>`);return 'keep'},
   menuHome(){const a=SES&&SES.admin;sheet(`<h2>Menü</h2><div class="menu">
     ${a?'<button data-a="toGroups">Gruppen (Admin)</button><button data-a="toUsers">Nutzer (Admin)</button><button data-a="toBulk">Alte Blöcke importieren (Admin)</button><hr>':''}
-    <button data-a="toPw">Kennwort ändern</button><button data-a="refreshDir">Nutzer und Gruppen aktualisieren</button><hr><button data-a="logout">Abmelden</button></div><p class="proto" style="text-align:center">Version ${typeof APP_VERSION!=='undefined'?APP_VERSION:''} · <a href="#" data-a="reloadApp">neu laden</a></p>`);return 'keep'},
-  reloadApp(){location.reload();return 'keep'},
+    <button data-a="toPw">Kennwort ändern</button><button data-a="refreshDir">Nutzer und Gruppen aktualisieren</button><hr><button data-a="logout">Abmelden</button></div><p class="proto" style="text-align:center">Version ${typeof APP_VERSION!=='undefined'?APP_VERSION:''} · <a href="#" data-a="reloadApp">neueste Version laden</a></p>`);return 'keep'},
+  reloadApp(){close();sheet('<h2>Lade die neueste Version …</h2><p>Ihre Blöcke und Ihre Anmeldung bleiben erhalten.</p>');
+    (async()=>{try{
+      await Promise.all(['./','index.html','js/app.js','js/cloud.js','js/firebase-config.js','css/app.css','sw.js','manifest.webmanifest'].map(f=>fetch(f,{cache:'reload'}).catch(()=>{})));
+      const ks=await caches.keys();await Promise.all(ks.filter(k=>k.startsWith('doko-')).map(k=>caches.delete(k)));
+      const rs=navigator.serviceWorker&&navigator.serviceWorker.getRegistrations?await navigator.serviceWorker.getRegistrations():[];await Promise.all(rs.map(r=>r.unregister()));
+    }catch(e){}location.reload()})();return 'keep'},
   dbLoad(){close();if(!CLOUD){sheet('<h2>Keine Verbindung</h2><p>Zum Laden aus der Datenbank braucht das Gerät Internet.</p><button class="btn" data-a="closeDlg">OK</button>');return 'keep'}
     V={view:'dbload',list:null};return run(async()=>{V.list=await CLOUD.listBlocks(SES)})},
   dl(e){const id=e.dataset.id,here=S.blocks.find(b=>b.oldId===id);
@@ -544,12 +549,12 @@ bootStorage();
 
 /* Offline-Unterstützung: Service Worker registrieren */
 /* Neue Versionen: Der Service Worker lädt sie im Hintergrund, die App zeigt dann einen Hinweis zum Neuladen */
-const APP_VERSION='v7';
+const APP_VERSION='v8';
 function showUpdate(){if(document.getElementById('upd'))return;const b=document.createElement('button');b.id='upd';b.className='upd';
   b.textContent='Neue Version verfügbar – hier tippen zum Laden';b.addEventListener('click',()=>location.reload());document.body.appendChild(b)}
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadController=!!navigator.serviceWorker.controller;
-  navigator.serviceWorker.register('sw.js').then(reg=>{
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{
     const check=()=>reg.update().catch(()=>{});
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')check()});
     setInterval(check,30*60*1000)}).catch(()=>{});
