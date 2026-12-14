@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 512 512">
+<rect width="512" height="512" fill="#0e4a36"/>
+<g transform="translate(46 40) scale(2.15)">
+<defs>
+<g id="kc"><circle cx="0" cy="-4.4" r="4.2"/><circle cx="-4.5" cy="1.7" r="4.2"/><circle cx="4.5" cy="1.7" r="4.2"/><path d="M-1.5 1L-3.8 9H3.8L1.5 1Z"/></g>
+<clipPath id="qf"><rect x="17" y="9" width="66" height="122" rx="3"/></clipPath>
+<g id="qn">
+<rect x="17" y="9" width="66" height="122" fill="#fbf5e9"/>
+<path d="M33 52C27 64 27 88 22 100L30 100C33 84 35 66 41 56Z" fill="#fff" opacity=".9"/>
+<path d="M67 52C73 64 73 88 78 100L70 100C67 84 65 66 59 56Z" fill="#fff" opacity=".9"/>
+<path d="M12 131C14 106 29 93 50 93C71 93 86 106 88 131Z" fill="#c8102e"/>
+<path d="M12 131C14 106 29 93 50 93C71 93 86 106 88 131" fill="none" stroke="#8e0c21" stroke-width="1"/>
+<path d="M41 97H59L54 131H46Z" fill="#e2b33c" stroke="#9c7a17" stroke-width=".7"/>
+<g transform="translate(50 112) scale(.55)" fill="#14201a"><use xlink:href="#kc"/></g>
+<circle cx="50" cy="123" r="1.4" fill="#c8102e"/><circle cx="50" cy="102" r="1.4" fill="#c8102e"/>
+<path d="M24 98Q30 105 36 99Q43 106 50 100Q57 106 64 99Q70 105 76 98L71 92Q50 86 29 92Z" fill="#fff" stroke="#d8cdb8" stroke-width=".7"/>
+<path d="M45 76H55V92Q50 95 45 92Z" fill="#f2d2b6"/>
+<path d="M43 87Q50 94 57 87" fill="none" stroke="#d4a72c" stroke-width="1.6"/>
+<circle cx="50" cy="91.5" r="1.9" fill="#c8102e" stroke="#d4a72c" stroke-width=".8"/>
+<circle cx="37.5" cy="69" r="6.2" fill="#4a2a1a"/><circle cx="62.5" cy="69" r="6.2" fill="#4a2a1a"/>
+<path d="M34 67Q37.5 64 41 68M59 68Q62.5 64 66 67" fill="none" stroke="#7a4a2c" stroke-width="1"/>
+<ellipse cx="50" cy="66" rx="10.5" ry="12.5" fill="#f2d2b6"/>
+<path d="M39 64C38 50 62 50 61 64C60 58 56 54 50 54C44 54 40 58 39 64Z" fill="#4a2a1a"/>
+<path d="M43.6 62.2Q45.5 61 47.4 62.2M52.6 62.2Q54.5 61 56.4 62.2" fill="none" stroke="#4a2a1a" stroke-width=".8"/>
+<ellipse cx="45.5" cy="65.3" rx="1.7" ry="1.1" fill="#24406e"/><ellipse cx="54.5" cy="65.3" rx="1.7" ry="1.1" fill="#24406e"/>
+<path d="M50 66.5Q48.8 70.5 51 71" fill="none" stroke="#c4937a" stroke-width=".8"/>
+<circle cx="44" cy="70.5" r="2.2" fill="#e8a29a" opacity=".55"/><circle cx="56" cy="70.5" r="2.2" fill="#e8a29a" opacity=".55"/>
+<path d="M47 74Q50 76.2 53 74Q50 72.8 47 74Z" fill="#c8102e"/>
+<path d="M38 53L39.5 40L45 47L50 36L55 47L60.5 40L62 53Z" fill="#e2b33c" stroke="#9c7a17" stroke-width=".8"/>
+<rect x="38" y="49.5" width="24" height="4" rx="1" fill="#d4a72c" stroke="#9c7a17" stroke-width=".6"/>
+<circle cx="39.5" cy="40" r="1.5" fill="#f3d36b"/><circle cx="50" cy="36" r="1.7" fill="#f3d36b"/><circle cx="60.5" cy="40" r="1.5" fill="#f3d36b"/>
+<circle cx="50" cy="45" r="1.7" fill="#c8102e"/><circle cx="44" cy="51.5" r="1.1" fill="#1f4fa0"/><circle cx="50" cy="51.5" r="1.1" fill="#c8102e"/><circle cx="56" cy="51.5" r="1.1" fill="#1f4fa0"/>
+<path d="M33 110L38 82" stroke="#2e7d32" stroke-width="1.4"/>
+<path d="M35.5 96Q30 92 29 96Q32 99 35.5 96Z" fill="#3c9a43"/>
+<path d="M36.6 90Q42 87 43 90Q40 93 36.6 90Z" fill="#3c9a43"/>
+<circle cx="38.4" cy="79.2" r="4.6" fill="#c8102e"/>
+<path d="M38.4 77.4a1.8 1.8 0 1 1-1.8 1.8a3.2 3.2 0 1 0 3.2-3.2" fill="none" stroke="#8e0c21" stroke-width=".8"/>
+<ellipse cx="32" cy="110" rx="5" ry="3.6" fill="#f2d2b6" transform="rotate(-25 32 110)"/>
+<path d="M22 118Q26 108 32 110" fill="none" stroke="#f6e6c8" stroke-width="4"/>
+</g>
+<g id="cd">
+<rect x="0" y="0" width="100" height="140" rx="8" fill="#fff" stroke="#0a3628" stroke-width="1.2"/>
+<g clip-path="url(#qf)"><use xlink:href="#qn"/></g>
+<rect x="17" y="9" width="66" height="122" rx="3" fill="none" stroke="#14201a" stroke-width=".7"/>
+<text x="3.6" y="22" font-size="16" font-weight="700" fill="#14201a" font-family="Georgia,serif">D</text>
+<g transform="translate(9 32) scale(.62)" fill="#14201a"><use xlink:href="#kc"/></g>
+<g transform="rotate(180 50 70)"><text x="3.6" y="22" font-size="16" font-weight="700" fill="#14201a" font-family="Georgia,serif">D</text><g transform="translate(9 32) scale(.62)" fill="#14201a"><use xlink:href="#kc"/></g></g>
+</g>
+</defs>
+<g transform="translate(26 34) rotate(-13 50 70)"><rect x="4" y="5" width="100" height="140" rx="8" fill="#000" opacity=".22"/><use xlink:href="#cd"/></g>
+<g transform="translate(76 24) rotate(9 50 70)"><rect x="4" y="5" width="100" height="140" rx="8" fill="#000" opacity=".25"/><use xlink:href="#cd"/></g>
+</g></svg>

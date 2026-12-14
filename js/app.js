@@ -1,0 +1,481 @@
+/* Doppelkopf Block – App (Stand: aus dem Prototyp übernommen, ohne Datenbank) */
+{
+const KEY='doko-app-v1',KDIR='doko-dir',KSES='doko-session';
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
+const store=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let SES=load(KSES,null);                 // angemeldeter Nutzer {uid,name,groups,admin}
+let D=load(KDIR,{users:[],groups:{}});   // Nutzer und Gruppen (zwischengespeichert, damit es offline geht)
+let CLOUD=null;                          // Datenbank-Baustein (js/cloud.js), sobald geladen
+const F={win:'Gewinner',lose:'Verlierer',ansRe:'Ansage Re',ansKo:'Ansage Kontra',hochzeit:'Hochzeit',braut:'Bräute',reicher:'Reicher',armut:'Armut',karl:'Karlchen',karlX:'Karlchen verhindert',fuchs:'Fuchs',fuchsX:'Fuchs verloren',dk:'Doppelkopf',schwein:'Schweine'};
+const FX={vergeben:'vergeben',armutNA:'Armut nicht angenommen',geschmissen:'geschmissen (5 Neunen)',verworfen:'verworfen'};
+const FILTERS={'':'– kein Filter –',ansage:'Ansage',armut:'Armut',bock:'Bockspiele',dk:'Doppelkopf',fuchs:'Fuchs',hochzeit:'Hochzeit',karl:'Karlchen',kontra:'Kontrasiege',schwein:'Schweine',solo:'Solospiele',zwei:'Zweistellig'};
+const ic={menu:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',back:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',lock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>'};
+const cards='<svg viewBox="0 0 196 196" role="img" aria-label="Zwei Kreuz-Damen"><defs><g id="kc"><circle cx="0" cy="-4.4" r="4.2"/><circle cx="-4.5" cy="1.7" r="4.2"/><circle cx="4.5" cy="1.7" r="4.2"/><path d="M-1.5 1L-3.8 9H3.8L1.5 1Z"/></g><clipPath id="qf"><rect x="17" y="9" width="66" height="122" rx="3"/></clipPath><g id="qn"><rect x="17" y="9" width="66" height="122" fill="#fbf5e9"/><path d="M33 52C27 64 27 88 22 100L30 100C33 84 35 66 41 56Z" fill="#fff" opacity=".9"/><path d="M67 52C73 64 73 88 78 100L70 100C67 84 65 66 59 56Z" fill="#fff" opacity=".9"/><path d="M12 131C14 106 29 93 50 93C71 93 86 106 88 131Z" fill="#c8102e"/><path d="M12 131C14 106 29 93 50 93C71 93 86 106 88 131" fill="none" stroke="#8e0c21" stroke-width="1"/><path d="M41 97H59L54 131H46Z" fill="#e2b33c" stroke="#9c7a17" stroke-width=".7"/><g transform="translate(50 112) scale(.55)" fill="#14201a"><use href="#kc"/></g><circle cx="50" cy="123" r="1.4" fill="#c8102e"/><circle cx="50" cy="102" r="1.4" fill="#c8102e"/><path d="M24 98Q30 105 36 99Q43 106 50 100Q57 106 64 99Q70 105 76 98L71 92Q50 86 29 92Z" fill="#fff" stroke="#d8cdb8" stroke-width=".7"/><path d="M45 76H55V92Q50 95 45 92Z" fill="#f2d2b6"/><path d="M43 87Q50 94 57 87" fill="none" stroke="#d4a72c" stroke-width="1.6"/><circle cx="50" cy="91.5" r="1.9" fill="#c8102e" stroke="#d4a72c" stroke-width=".8"/><circle cx="37.5" cy="69" r="6.2" fill="#4a2a1a"/><circle cx="62.5" cy="69" r="6.2" fill="#4a2a1a"/><path d="M34 67Q37.5 64 41 68M59 68Q62.5 64 66 67" fill="none" stroke="#7a4a2c" stroke-width="1"/><ellipse cx="50" cy="66" rx="10.5" ry="12.5" fill="#f2d2b6"/><path d="M39 64C38 50 62 50 61 64C60 58 56 54 50 54C44 54 40 58 39 64Z" fill="#4a2a1a"/><path d="M43.6 62.2Q45.5 61 47.4 62.2M52.6 62.2Q54.5 61 56.4 62.2" fill="none" stroke="#4a2a1a" stroke-width=".8"/><ellipse cx="45.5" cy="65.3" rx="1.7" ry="1.1" fill="#24406e"/><ellipse cx="54.5" cy="65.3" rx="1.7" ry="1.1" fill="#24406e"/><path d="M50 66.5Q48.8 70.5 51 71" fill="none" stroke="#c4937a" stroke-width=".8"/><circle cx="44" cy="70.5" r="2.2" fill="#e8a29a" opacity=".55"/><circle cx="56" cy="70.5" r="2.2" fill="#e8a29a" opacity=".55"/><path d="M47 74Q50 76.2 53 74Q50 72.8 47 74Z" fill="#c8102e"/><path d="M38 53L39.5 40L45 47L50 36L55 47L60.5 40L62 53Z" fill="#e2b33c" stroke="#9c7a17" stroke-width=".8"/><rect x="38" y="49.5" width="24" height="4" rx="1" fill="#d4a72c" stroke="#9c7a17" stroke-width=".6"/><circle cx="39.5" cy="40" r="1.5" fill="#f3d36b"/><circle cx="50" cy="36" r="1.7" fill="#f3d36b"/><circle cx="60.5" cy="40" r="1.5" fill="#f3d36b"/><circle cx="50" cy="45" r="1.7" fill="#c8102e"/><circle cx="44" cy="51.5" r="1.1" fill="#1f4fa0"/><circle cx="50" cy="51.5" r="1.1" fill="#c8102e"/><circle cx="56" cy="51.5" r="1.1" fill="#1f4fa0"/><path d="M33 110L38 82" stroke="#2e7d32" stroke-width="1.4"/><path d="M35.5 96Q30 92 29 96Q32 99 35.5 96Z" fill="#3c9a43"/><path d="M36.6 90Q42 87 43 90Q40 93 36.6 90Z" fill="#3c9a43"/><circle cx="38.4" cy="79.2" r="4.6" fill="#c8102e"/><path d="M38.4 77.4a1.8 1.8 0 1 1-1.8 1.8a3.2 3.2 0 1 0 3.2-3.2" fill="none" stroke="#8e0c21" stroke-width=".8"/><ellipse cx="32" cy="110" rx="5" ry="3.6" fill="#f2d2b6" transform="rotate(-25 32 110)"/><path d="M22 118Q26 108 32 110" fill="none" stroke="#f6e6c8" stroke-width="4"/></g><g id="cd"><rect x="0" y="0" width="100" height="140" rx="8" fill="#fff" stroke="#0a3628" stroke-width="1.2"/><g clip-path="url(#qf)"><rect x="17" y="9" width="66" height="122" fill="#fbf5e9"/><use href="#qn" transform="translate(50 131) scale(1.14) translate(-50 -131)"/></g><rect x="17" y="9" width="66" height="122" rx="3" fill="none" stroke="#14201a" stroke-width=".7"/><text x="3.6" y="22" font-size="16" font-weight="700" fill="#14201a" font-family="Georgia,serif">D</text><g transform="translate(9 32) scale(.62)" fill="#14201a"><use href="#kc"/></g><g transform="rotate(180 50 70)"><text x="3.6" y="22" font-size="16" font-weight="700" fill="#14201a" font-family="Georgia,serif">D</text><g transform="translate(9 32) scale(.62)" fill="#14201a"><use href="#kc"/></g></g></g></defs><g transform="translate(26 34) rotate(-13 50 70)"><rect x="4" y="5" width="100" height="140" rx="8" fill="#000" opacity=".22"/><use href="#cd"/></g><g transform="translate(76 24) rotate(9 50 70)"><rect x="4" y="5" width="100" height="140" rx="8" fill="#000" opacity=".25"/><use href="#cd"/></g></svg>';
+
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const uid=()=>Math.random().toString(36).slice(2,10);
+const emptyF=()=>{const o={};for(const k in F)o[k]=[];for(const k in FX)o[k]=[];return o};
+const G=(v,bock,reWon,f,extra={})=>Object.assign({id:uid(),value:v,bock,reWon,failed:false,fields:Object.assign(emptyF(),f)},extra);
+
+
+let S=load(KEY,null);
+if(!S||!Array.isArray(S.blocks))S={blocks:[]};
+const members=g=>D.users.filter(u=>u.groups.includes(g)).map(u=>u.name);
+const myGroups=()=>SES?(SES.admin?Object.keys(D.groups):SES.groups.filter(g=>g in D.groups||!Object.keys(D.groups).length)):[];
+const UF0=()=>({name:'',groups:[],edit:null,admin:false,pw:'',pw2:''});
+S.blocks.forEach(b=>b.games.forEach(g=>{const a=(g.fields&&g.fields.armutAbg)||[];g.fields=Object.assign(emptyF(),g.fields);a.forEach(n=>{if(!g.fields.armutNA.includes(n))g.fields.armutNA.push(n)});delete g.fields.armutAbg}));
+const showEuro=b=>!!(D.groups[b.group]&&D.groups[b.group].euro);
+const val=id=>{const e=document.getElementById(id);return e?e.value.trim():''};
+const msgs=()=>`${V.err?`<p class="err">${esc(V.err)}</p>`:''}${V.ok?`<p class="ok">${esc(V.ok)}</p>`:''}`;
+let V={view:SES?'home':'login'};
+const save=()=>store(KEY,S);
+const blk=()=>S.blocks.find(b=>b.id===V.bid);
+const title=b=>b.group+' '+b.date+(b.suffix?' '+b.suffix:'');
+/* ---------- Altes Format (Cloudant-Export) <-> App ---------- */
+const arr=v=>Array.isArray(v)?v.filter(Boolean):(v?[v]:[]);
+const one=a=>a&&a.length?a[0]:'';
+function localDate(iso){const d=new Date(iso);return isNaN(d)?today():d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function fromOld(o){
+  return {id:uid(),oldId:o._id||'',datum:o.datum||'',group:o.team||'',date:localDate(o.datum),suffix:o.suffix||'',players:(o.spieler||[]).slice(),comment:o.comment||'',closed:!!o.locked,geber:o.geber||undefined,
+    games:(o.spiele||[]).map(x=>({id:uid(),value:+x.punkte||0,bock:!!x.bock,reWon:x.partei!=='kontra',failed:!!x.nogame,cause:x.nogame_user||'',
+      fields:Object.assign(emptyF(),{win:arr(x.gewinner),lose:arr(x.verlierer),ansRe:arr(x.re),ansKo:arr(x.kontra),hochzeit:arr(x.hochzeit),braut:arr(x.braut),
+        reicher:arr(x.reicher),armut:arr(x.armut),karl:arr(x.karlchen),karlX:arr(x.nokarlchen),fuchs:arr(x.fuchs),fuchsX:arr(x.nofuchs),dk:arr(x.doppelkopf),schwein:arr(x.schweine),
+        vergeben:arr(x.vergeben),armutNA:arr(x.abgelehnt),geschmissen:arr(x.geschmissen),verworfen:arr(x.verworfen)})}))};
+}
+function toOld(b){const F_=k=>k;
+  const o={datum:b.datum||new Date(b.date+'T18:00:00').toISOString(),locked:!!b.closed,spiele:b.games.map((g,i)=>{const f=g.fields;
+    const cause=g.failed?(g.cause||Object.keys(FX).flatMap(k=>f[k])[0]||''):'';
+    const x={abgelehnt:one(f.armutNA),bock:!!g.bock,braut:f.braut.slice(),doppelkopf:f.dk.slice(),fuchs:f.fuchs.slice(),geschmissen:one(f.geschmissen),
+      gewinner:f.win.slice(),no:i,nofuchs:f.fuchsX.slice(),nogame:!!g.failed,nogame_user:cause,partei:g.reWon?'re':'kontra',punkte:g.value,
+      vergeben:one(f.vergeben),verlierer:f.lose.slice(),verworfen:one(f.verworfen)};
+    const opt={hochzeit:f.hochzeit,re:f.ansRe,kontra:f.ansKo,karlchen:f.karl,nokarlchen:f.karlX,armut:f.armut,reicher:f.reicher,schweine:f.schwein};
+    for(const k in opt)if(opt[k].length)x[k]=one(opt[k]);return x}),
+    spieler:b.players.slice(),suffix:b.suffix||'',team:b.group};
+  if(b.oldId)o._id=b.oldId;if(b.comment)o.comment=b.comment;if(b.geber&&Object.keys(b.geber).length)o.geber=b.geber;return o}
+
+/* ---------- Rechenlogik ---------- */
+function pts(g){
+  const o={};const W=g.fields.win,L=g.fields.lose;
+  if(g.failed||!W.length||!L.length)return o;
+  const maj=Math.max(W.length,L.length);
+  W.forEach(n=>o[n]=g.value*maj/W.length);
+  L.forEach(n=>o[n]=-(g.value*maj/L.length));
+  return o;
+}
+const inGame=(g,n)=>g.fields.win.includes(n)||g.fields.lose.includes(n);
+const isSolo=g=>!g.failed&&(g.fields.win.length===1||g.fields.lose.length===1)&&g.fields.win.length+g.fields.lose.length>=4;
+const isRe=(g,n)=>g.reWon?g.fields.win.includes(n):g.fields.lose.includes(n);
+const euro=t=>t<0?Math.ceil(-t/10):0;
+function totals(b){const t={};b.players.forEach(n=>t[n]=0);b.games.forEach(g=>{const p=pts(g);for(const n in p)t[n]=(t[n]||0)+p[n]});return t}
+function match(g,f){const x=g.fields;switch(f){
+  case 'kontra':return !g.failed&&!g.reWon&&x.win.length>0;
+  case 'hochzeit':return x.hochzeit.length>0;case 'armut':return x.armut.length>0;
+  case 'schwein':return x.schwein.length>0;case 'karl':return x.karl.length+x.karlX.length>0;
+  case 'solo':return isSolo(g);case 'dk':return x.dk.length>0;case 'fuchs':return x.fuchs.length+x.fuchsX.length>0;
+  case 'zwei':return g.value>=10;case 'bock':return g.bock;case 'ansage':return x.ansRe.length+x.ansKo.length>0;}return false}
+
+/* ---------- Kopfzeile ---------- */
+function head(t,left,right){document.getElementById('hd').innerHTML=(left||'')+'<h1>'+esc(t)+'</h1>'+(right||'')}
+const bBack=a=>`<button class="ib" data-a="${a}" aria-label="Zurück">${ic.back}</button>`;
+
+/* ---------- Hauptmenü ---------- */
+function home(){
+  head('Doppelkopf Block','',`<button class="ib" data-a="menuHome" aria-label="Menü">${ic.menu}</button>`);
+  const bl=[...S.blocks].sort((a,b)=>b.date.localeCompare(a.date));
+  return `<div class="login"><h1>Mobiler Doppelkopf-Block</h1><div class="lrow"><div><p>Angemeldet als: <b>${esc(SES.name)}</b>${SES.admin?' (Admin)':''}</p><p>Gruppen: ${myGroups().map(esc).join(', ')||'–'}</p></div>${cards}</div></div>
+  <div class="row"><button class="btn pri" data-a="newBlock">Neuen Spielblock anlegen</button><button class="btn" data-a="import">Aus Datei laden</button><button class="btn" data-a="dbLoad">Aus Datenbank laden</button></div>
+  <h2>Spielblöcke auf diesem Gerät</h2>
+  <div class="list">${bl.length?bl.map(b=>{const t=totals(b);const lead=Object.entries(t).sort((a,c)=>c[1]-a[1])[0];return `<div class="item"><button class="grow" data-a="open" data-id="${b.id}"><b>${esc(title(b))}${b.closed?' · abgeschlossen':''}</b><small>${b.players.length} Spieler · ${b.games.length} Spiele${lead&&b.games.length?' · vorn: '+esc(lead[0])+' ('+lead[1]+')':''}</small></button><button class="btn" data-a="delBlock" data-id="${b.id}" aria-label="Löschen">Löschen</button></div>`}).join(''):'<div class="empty">Noch keine Spielblöcke.</div>'}</div>
+  ${msgs()}<p class="proto">Die Blöcke auf diesem Gerät gehen auch ohne Internet.${SES.admin?' In die Datenbank kommen sie über „In Datenbank hochladen“ im Menü des Blocks.':''}</p>`;
+}
+
+/* ---------- Spielerwahl (neuer Block / Spieler hinzufügen) ---------- */
+function pick(){
+  const P=V.pick;const pool=[...members(P.group),...P.guests].filter(n=>!P.fixed.includes(n));
+  head(P.add?'Spieler aufnehmen':'Neuer Spielblock',bBack(P.add?'toBlock':'home'));
+  const order=P.add?P.order:P.order;
+  return `${P.add?'':`<label class="proto" for="grp">Gruppe</label><select id="grp" class="sel" data-ch="grp" style="width:100%">${myGroups().map(g=>`<option ${g===P.group?'selected':''}>${esc(g)}</option>`).join('')}</select>`}
+  <h2>${P.add?'Wer kommt dazu?':'Wer spielt mit?'}</h2>
+  <div class="seat">${pool.filter(n=>!order.includes(n)).map(n=>`<button class="item" data-a="seatOn" data-n="${esc(n)}"><span class="chk"></span><b>${esc(n)}</b></button>`).join('')||'<div class="proto">Alle sitzen am Tisch.</div>'}</div>
+  <div class="row" style="margin-top:8px"><input id="guest" class="inp" style="flex:1" placeholder="Gast hinzufügen" autocomplete="off"><button class="btn" data-a="guest">+ Gast</button></div>
+  <h2>Sitzreihenfolge</h2>
+  <div class="seat">${order.map((n,i)=>{const fx=P.fixed.includes(n);return `<div class="item on"><span class="chk">✓</span><b style="flex:1">${i+1}. ${esc(n)}${fx?' <small>(sitzt schon)</small>':''}</b>${fx?'':`<div class="pos"><button data-a="mv" data-n="${esc(n)}" data-d="-1" aria-label="nach vorn">↑</button><button data-a="mv" data-n="${esc(n)}" data-d="1" aria-label="nach hinten">↓</button><button data-a="seatOff" data-n="${esc(n)}" aria-label="entfernen">✕</button></div>`}</div>`}).join('')||'<div class="empty">Spieler oben antippen.</div>'}</div>
+  <div class="foot"><button class="btn" data-a="${P.add?'toBlock':'home'}">Abbrechen</button><button class="btn pri" data-a="pickOk" ${order.length-(P.fixed.length)<1||(!P.add&&order.length<4)?'disabled':''}>OK</button></div>`;
+}
+
+/* ---------- Block ---------- */
+function block(){
+  const b=blk();const f=V.filter||'';
+  head(title(b),`<button class="ib" data-a="menuBlock" aria-label="Menü">${ic.menu}</button>`,b.closed?`<button class="ib add" data-a="toggleClose" aria-label="Block ist abgeschlossen">${ic.lock}</button>`:`<button class="ib add" data-a="newGame" aria-label="Neues Spiel">${ic.plus}</button>`);
+  const run={};b.players.forEach(n=>run[n]=0);
+  const rows=b.games.map((g,i)=>{const p=pts(g);for(const n in p)run[n]+=p[n];
+    const cause=g.failed?(g.cause||Object.keys(FX).flatMap(k=>g.fields[k])[0]):null;
+    return `<tr class="${g.failed?'x':''}" data-a="editGame" data-i="${i}">${b.players.map(n=>{let c=g.failed?(n===cause?'c':'o'):g.fields.win.includes(n)?'w':g.fields.lose.includes(n)?'l':'o';return `<td class="${c}">${run[n]}</td>`}).join('')}<td class="n"><span class="nb ${f&&match(g,f)?'h':''} ${g.bock?'b':''}">${i+1}</span></td></tr>`}).join('');
+  return `<div class="bar"><label for="flt">Hervorheben</label><select id="flt" class="sel" data-ch="flt">${Object.entries(FILTERS).map(([k,v])=>`<option value="${k}" ${k===f?'selected':''}>${v}</option>`).join('')}</select></div>
+  ${b.comment?`<div class="cmt">${esc(b.comment)}</div>`:''}
+  <div class="tw"><table class="blk"><thead><tr>${b.players.map((n,i)=>`<th class="${!b.closed&&geberOn(b)&&i===dealerAt(b,b.games.length)?'dl':''}" ${!b.closed&&geberOn(b)?`data-a="setDealer" data-n="${esc(n)}" role="button" tabindex="0" style="cursor:pointer"`:''}>${esc(n)}</th>`).join('')}<th>#</th></tr></thead><tbody>${rows}</tbody>
+  <tfoot><tr>${b.players.map(n=>`<td>${run[n]}${showEuro(b)?`<small>${euro(run[n])} €</small>`:''}</td>`).join('')}<td></td></tr></tfoot></table>
+  ${b.games.length?'':'<div class="empty">Noch kein Spiel. Mit + geht es los.</div>'}</div>
+  <p class="proto">Zeile antippen = Spiel bearbeiten. Roter Ring an der Nummer = Bockspiel. Dunkelgrau = hat nicht mitgespielt, hellgrau = Verursacher. ${geberOn(b)?'Gelber Name = gibt als Nächstes, Namen antippen = Geber neu setzen.':'Geber-Markierung ist aus (Menü).'}</p>`;
+}
+
+/* ---------- Spiel-Eingabe ---------- */
+function editor(){
+  const b=blk();const g=V.g;const n=V.gi==null?b.games.length+1:V.gi+1;
+  head('Spiel '+n,bBack('toBlock'));
+  const dealer=b.players[dealerAt(b,n-1)];
+  const active=geberOn(b)&&(b.players.length===5||b.players.length===7)?b.players.filter(x=>x!==dealer):b.players;
+  const six=tsz(b)===6;
+  const keys=Object.keys(g.failed?FX:F).filter(k=>!(six&&(k==='armut'||k==='reicher'||k==='armutAbg'||k==='armutNA')));
+  const lab=k=>k==='braut'?(six?'Bräute (max. 2)':'Braut'):(g.failed?FX:F)[k];
+  const fld=k=>`<div class="field ${k==='win'||k==='lose'?'big '+k:''} ${locked(k,g.fields)?'lock':''}" data-f="${k}" role="button" tabindex="0"><span class="lb">${lab(k)}${lim(k)===1&&k!=='braut'?' · 1':(k==='fuchs'||k==='fuchsX')?' · max. '+lim(k):''}${locked(k,g.fields)?` <i>(${why(k,g.fields)})</i>`:''}</span><span class="tags">${g.fields[k].map(x=>`<button class="tag" data-a="untag" data-f="${k}" data-n="${esc(x)}" aria-label="${esc(x)} entfernen">${esc(x)}</button>`).join('')}</span></div>`;
+  const p=pts(g);
+  return `<div class="top">
+   <div class="val"><button data-a="val" data-d="-1" aria-label="weniger">−</button><span class="num" aria-live="polite">${g.value}</span><button data-a="val" data-d="1" aria-label="mehr">+</button></div>
+   <div class="seg"><button class="${g.reWon?'on':''}" data-a="re" data-v="1">Re</button><button class="${g.reWon?'':'on'}" data-a="re" data-v="0">Kontra</button></div>
+   <div class="tg"><button class="${g.bock?'on':''}" data-a="bock">Bockspiel</button><button class="${g.failed?'on':''}" data-a="failed">Spiel kam nicht zustande</button></div>
+  </div>
+  <div class="dealer">${geberOn(b)?`Geber: <b>${esc(dealer)}</b>${active.length<b.players.length?' (setzt aus)':''} · `:''}Spielwert ${g.value}${g.bock?' (Bock, schon verdoppelt)':''} · ${g.reWon?'Re':'Kontra'} gewinnt</div>
+  <div class="chips">${b.players.map(x=>`<span class="chip ${V.sel===x?'sel':''} ${active.includes(x)?'':'out'}" data-p="${esc(x)}" tabindex="0" role="button">${esc(x)}</span>`).join('')}</div>
+  <p class="hint">Namen auf ein Feld ziehen – oder Namen antippen, dann Feld antippen. Namen im Feld antippen entfernt ihn. Felder mit „· 1“ oder „max.“ sind begrenzt: ein neuer Name ersetzt den ältesten.${six?' Bei 6 Spielern gibt es keine Armut.':''}</p>
+  <div class="fields">${keys.map(k=>(k==='karl'?'<div class="sep" aria-hidden="true"></div>':'')+fld(k)).join('')}</div>
+  ${g.failed?'':`<div class="prev">${Object.keys(p).length?b.players.filter(x=>x in p).map(x=>`<span class="${p[x]>0?'p':p[x]<0?'m':''}">${esc(x)} ${p[x]>0?'+':''}${p[x]}</span>`).join(''):'<span>Punkte erscheinen, sobald Gewinner und Verlierer feststehen.</span>'}</div>`}
+  ${V.err?`<p class="err">${esc(V.err)}</p>`:''}
+  <div class="foot">${V.gi>0?`<button class="btn" data-a="moveUp" aria-label="Eine Position nach vorn, wird Spiel ${V.gi}">↑ Nach vorn</button>`:''}${V.gi!=null?'<button class="btn" data-a="delGame">Löschen</button>':''}<button class="btn" data-a="toBlock">Abbrechen</button><button class="btn pri" data-a="saveGame">Speichern</button></div>`;
+}
+
+/* ---------- Statistik ---------- */
+function stats(){
+  const b=blk();head('Statistik',bBack('toBlock'));
+  const P=b.players;const z=()=>({sp:0,w:0,l:0,rw:0,rl:0,kw:0,kl:0,sw:0,sl:0,bk:0,ser:0,serL:0,pp:0,pm:0,aR:0,aK:0,hz:0,ar:0,re:0,sc:0,ka:0,kaX:0,fu:0,fuX:0,dk:0,cur:0,ge:0,aa:0,an:0,vg:0,vw:0});
+  const s={};P.forEach(n=>s[n]=z());const tot=z();
+  b.games.forEach(g=>{if(g.failed){const c2=(k,f)=>g.fields[f].forEach(n=>{if(s[n])s[n][k]++});c2('ge','geschmissen');c2('an','armutNA');c2('vg','vergeben');c2('vw','verworfen');return}const p=pts(g);P.forEach(n=>{if(!inGame(g,n))return;const o=s[n];o.sp++;const won=g.fields.win.includes(n);
+    won?o.w++:o.l++;const re=isRe(g,n);if(re)won?o.rw++:o.rl++;else won?o.kw++:o.kl++;
+    if(isSolo(g)&&(g.fields.win.length===1&&g.fields.win[0]===n||g.fields.lose.length===1&&g.fields.lose[0]===n))won?o.sw++:o.sl++;
+    if(g.bock)o.bk++;
+    o.cur=won?(o.cur>0?o.cur+1:1):(o.cur<0?o.cur-1:-1);o.ser=Math.max(o.ser,o.cur);o.serL=Math.max(o.serL,-o.cur);
+    if(p[n]>0)o.pp+=p[n];else if(p[n]<0)o.pm-=p[n];});
+    const c=(k,f)=>g.fields[f].forEach(n=>{if(s[n])s[n][k]++});
+    c('aR','ansRe');c('aK','ansKo');c('hz','hochzeit');c('ar','armut');c('re','reicher');c('sc','schwein');c('ka','karl');c('kaX','karlX');c('fu','fuchs');c('fuX','fuchsX');c('dk','dk');
+    tot.sp++;if(g.reWon)tot.rw++;else tot.kw++;if(isSolo(g))tot.sw++;if(g.bock)tot.bk++;});
+  const t=totals(b);
+  const one=(lab,fn,tv)=>`<tr><td>${lab}</td><td>${tv??''}</td>${P.map(n=>`<td>${fn(s[n],n)}</td>`).join('')}</tr>`;
+  const two=(lab,a,c,tv)=>`<tr><td>${lab}</td><td>${tv??''}</td>${P.map(n=>`<td><span class="pr"><i class="g">${s[n][a]}</i><i class="r">${s[n][c]}</i></span></td>`).join('')}</tr>`;
+  const sec=x=>`<tr class="sec"><td colspan="${P.length+2}">${x}</td></tr>`;
+  const sum=k=>P.reduce((a,n)=>a+s[n][k],0);
+  return `<div class="tw"><table class="st"><thead><tr><th>${esc(title(b))}</th><th>Total</th>${P.map(n=>`<th>${esc(n)}</th>`).join('')}</tr></thead><tbody>
+  ${sec('Spiele')}
+  ${one('Gespielt',o=>o.sp,tot.sp)}
+  ${two('Siege / Niederlagen','w','l')}
+  ${two('… als Re','rw','rl',tot.rw)}
+  ${two('… als Kontra','kw','kl',tot.kw)}
+  ${two('Solo','sw','sl',tot.sw)}
+  ${two('Längste Serie','ser','serL')}
+  ${one('Bockspiele',o=>o.bk,tot.bk)}
+  ${sec(showEuro(b)?'Punkte und Kasse':'Punkte')}
+  ${two('Plus / Minus','pp','pm')}
+  ${one('Endstand',(o,n)=>t[n])}
+  ${one('Ø pro Spiel',(o,n)=>o.sp?(t[n]/o.sp).toFixed(1):'–')}
+  ${showEuro(b)?one('Spende',(o,n)=>euro(t[n])+' €',P.reduce((a,n)=>a+euro(t[n]),0)+' €'):''}
+  ${sec('Ansagen und Sonderpunkte')}
+  ${one('Ansage Re',o=>o.aR,sum('aR'))}${one('Ansage Kontra',o=>o.aK,sum('aK'))}
+  ${one('Hochzeit',o=>o.hz,sum('hz'))}${one('Armut gehabt',o=>o.ar,sum('ar'))}${one('Armut angenommen (Reicher)',o=>o.re,sum('re'))}${one('Schweine',o=>o.sc,sum('sc'))}
+  ${two('Karlchen / verhindert','ka','kaX',sum('ka'))}${two('Fuchs gefangen / verloren','fu','fuX',sum('fu'))}${one('Doppelkopf (40+ bzw. 60+)',o=>o.dk,sum('dk'))}
+  ${sec('Spiel kam nicht zustande')}
+  ${one('Geschmissen (5 Neunen)',o=>o.ge,sum('ge'))}${one('Armut nicht angenommen',o=>o.an,sum('an'))}${one('Vergeben',o=>o.vg,sum('vg'))}${one('Verworfen',o=>o.vw,sum('vw'))}
+  </tbody></table></div><p class="proto">Grün = Sieg bzw. gefangen, rot = Niederlage bzw. verloren. Die echte App rechnet auch über mehrere Blöcke (Spieltage).</p>`;
+}
+
+/* ---------- Bilanz ---------- */
+function bilanz(){
+  const b=blk();head('Bilanz',bBack('toBlock'));const P=b.players;
+  const m={};P.forEach(a=>{m[a]={};P.forEach(c=>m[a][c]=[0,0])});const T={};P.forEach(n=>T[n]=[0,0]);
+  b.games.forEach(g=>{if(g.failed)return;const p=pts(g);
+    [g.fields.win,g.fields.lose].forEach(side=>{const won=side===g.fields.win;side.forEach(a=>{if(!m[a])return;T[a][won?0:1]++;
+      if(side.length===1)m[a][a][won?0:1]++;side.forEach(c=>{if(c!==a&&m[a][c])m[a][c][won?0:1]++})})})});
+  const cell=x=>`<span class="pr"><i class="g">${x[0]}</i><i class="r">${x[1]}</i></span>`;
+  return `<div class="tw"><table class="st"><thead><tr><th>mit …</th>${P.map(n=>`<th>${esc(n)}</th>`).join('')}</tr></thead><tbody>
+  ${P.map(a=>`<tr><td>${esc(a)}</td>${P.map(c=>`<td class="${a===c?'d':''}">${cell(m[a][c])}</td>`).join('')}</tr>`).join('')}
+  <tr class="sec"><td>Total</td>${P.map(n=>`<td>${cell(T[n])}</td>`).join('')}</tr></tbody></table></div>
+  <p class="proto">Jede Zelle: wie oft die beiden zusammen in einer Partei gewonnen (grün) bzw. verloren (rot) haben. Diagonale = Soli.</p>`;
+}
+
+/* ---------- Chart ---------- */
+const COLS=['#c8102e','#1f6fd1','#0e8a5f','#e08a00','#7b3fe4','#00a3b4','#8a5a2b','#d63fa0'];
+function chart(){const b=blk();head('Chart',bBack('toBlock'));
+  return `<div class="tw" style="padding:10px 6px"><svg id="ch" role="img" aria-label="Punkteverlauf" style="display:block;width:100%"></svg></div>
+  <p class="proto">Laufender Punktestand nach jedem Spiel. Spiele, die nicht zustande kamen, und Spiele ohne den Spieler lassen seine Linie waagerecht weiterlaufen.</p>`}
+function drawChart(){const svg=document.getElementById('ch');if(!svg)return;const b=blk();const P=b.players;const n=b.games.length;
+  const ser=P.map(()=>[0]);const run={};P.forEach(x=>run[x]=0);
+  b.games.forEach(g=>{const p=pts(g);for(const k in p)run[k]+=p[k];P.forEach((x,i)=>ser[i].push(run[x]))});
+  const W=svg.clientWidth||600,H=Math.round(Math.max(260,Math.min(440,W*.62)));svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.style.height=H+'px';
+  const ml=38,mr=Math.min(120,Math.max(86,W*.18)),mt=12,mb=30,iw=W-ml-mr,ih=H-mt-mb;
+  let lo=Math.min(0,...ser.flat()),hi=Math.max(0,...ser.flat());if(hi-lo<6){hi+=3;lo-=3}
+  const raw=(hi-lo)/5,mag=10**Math.floor(Math.log10(raw)),st=[1,2,5,10].map(m=>m*mag).find(v=>v>=raw);
+  lo=Math.floor(lo/st)*st;hi=Math.ceil(hi/st)*st;
+  const X=i=>ml+(n?i/n:0)*iw,Y=v=>mt+(hi-v)/(hi-lo)*ih;
+  let o='';for(let v=lo;v<=hi+1e-9;v+=st){const y=Y(v);o+=`<line x1="${ml}" x2="${ml+iw}" y1="${y}" y2="${y}" stroke="currentColor" stroke-opacity="${v===0?.55:.12}" stroke-width="${v===0?1.5:1}"/><text x="${ml-6}" y="${y+4}" text-anchor="end" font-size="13" fill="currentColor" fill-opacity=".65">${v}</text>`}
+  const xs=Math.max(1,Math.ceil(n/Math.max(1,Math.floor(iw/34))));
+  for(let i=0;i<=n;i+=xs)o+=`<text x="${X(i)}" y="${H-8}" text-anchor="middle" font-size="13" fill="currentColor" fill-opacity=".65">${i}</text>`;
+  ser.forEach((s,i)=>{const c=COLS[i%COLS.length];o+=`<polyline fill="none" stroke="${c}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" points="${s.map((v,j)=>X(j)+','+Y(v)).join(' ')}"/>`;
+    if(n<=40)o+=s.map((v,j)=>j?`<circle cx="${X(j)}" cy="${Y(v)}" r="3" fill="${c}"/>`:'').join('')});
+  const lab=ser.map((s,i)=>({i,v:s[n],y:Y(s[n])})).sort((a,c)=>a.y-c.y);
+  for(let k=1;k<lab.length;k++)if(lab[k].y-lab[k-1].y<17)lab[k].y=lab[k-1].y+17;
+  const over=lab.length?lab[lab.length-1].y-(mt+ih):0;if(over>0)lab.forEach(l=>l.y-=over);
+  lab.forEach(l=>{const c=COLS[l.i%COLS.length];o+=`<text x="${ml+iw+8}" y="${l.y+5}" font-size="15" font-weight="700" fill="${c}">${esc(P[l.i])} ${l.v}</text>`});
+  svg.style.color='var(--ink)';svg.innerHTML=o}
+let chRO=null;try{chRO=new ResizeObserver(()=>{if(V.view==='chart')drawChart()});chRO.observe(document.getElementById('app'))}catch(e){}
+
+/* ---------- Gruppen und Nutzer (Admin) ---------- */
+function groupsV(){head('Gruppen',bBack('home'));
+  const gs=Object.keys(D.groups).sort((a,b)=>a.localeCompare(b,'de'));
+  return `<div class="list">${gs.map(g=>{const m=members(g),on=D.groups[g].euro;return `<div class="item" style="flex-wrap:wrap"><div style="flex:1"><b>${esc(g)}</b><small>${m.length} Mitglieder: ${m.map(esc).join(', ')||'noch keine'}</small></div><button class="btn ${on?'pri':''}" data-a="tgEuro" data-g="${esc(g)}" aria-pressed="${on}" ${V.busy?'disabled':''}>Spende ${on?'an':'aus'}</button></div>`}).join('')||'<div class="empty">Noch keine Gruppen.</div>'}</div>
+  <h2>Neue Gruppe</h2><div class="row"><input id="ng" class="inp" style="flex:1" placeholder="Name der Gruppe" autocomplete="off"><button class="btn pri" data-a="addGroup" ${V.busy?'disabled':''}>Anlegen</button></div>
+  ${msgs()}
+  <p class="proto">Mitglieder ordnen Sie unter „Nutzer“ zu. „Spende an“ zeigt die Euro-Beträge im Spielzettel und in der Statistik.</p>`}
+function usersV(){const u=V.uf;head('Nutzer',bBack('home'));
+  return `<div class="list">${D.users.map(x=>`<button class="item ${u.edit===x.uid?'on':''}" data-a="editUser" data-u="${esc(x.uid)}" style="text-align:left"><span style="flex:1"><b>${esc(x.name)}${x.admin?' · Admin':''}</b><small>${x.groups.map(esc).join(', ')||'keine Gruppe'}</small></span><small>Bearbeiten</small></button>`).join('')||'<div class="empty">Noch keine Nutzer.</div>'}</div>
+  <h2 id="uform">${u.edit?'Bearbeiten: '+esc(u.name):'Neuer Nutzer'}</h2>
+  <div class="list">
+   ${u.edit?'':`<input id="un" class="inp" placeholder="Name (damit meldet sich der Spieler an)" autocomplete="off" value="${esc(u.name)}">
+   <input id="up" class="inp" type="password" placeholder="Kennwort (mind. 8 Zeichen)" autocomplete="new-password" value="${esc(u.pw)}">
+   <input id="up2" class="inp" type="password" placeholder="Kennwort wiederholen" autocomplete="new-password" value="${esc(u.pw2)}">`}
+   <div class="proto" style="margin:6px 4px 0">Gruppen (eine oder mehrere)</div>
+   <div class="seat">${Object.keys(D.groups).map(g=>{const on=u.groups.includes(g);return `<button class="item ${on?'on':''}" data-a="ufG" data-g="${esc(g)}"><span class="chk">${on?'✓':''}</span><b>${esc(g)}</b></button>`}).join('')||'<div class="proto">Erst unter „Gruppen“ eine Gruppe anlegen.</div>'}</div>
+   <button class="item ${u.admin?'on':''}" data-a="ufAdm" style="text-align:left"><span class="chk">${u.admin?'✓':''}</span><span><b>Admin</b><small>darf Nutzer, Gruppen und Blöcke in der Datenbank verwalten</small></span></button>
+  </div>
+  ${msgs()}
+  <div class="row" style="margin-top:12px">${u.edit?'<button class="btn" data-a="ufNew">Abbrechen</button><button class="btn" data-a="resetPw">Kennwort zurücksetzen</button><button class="btn red" data-a="delUser">Löschen</button>':''}<button class="btn pri" data-a="saveUser" ${V.busy?'disabled':''}>${V.busy?'Bitte warten …':u.edit?'Speichern':'Nutzer anlegen'}</button></div>`}
+function loginV(){head('Doppelkopf Block');
+  return `<div class="login"><h1>Mobiler Doppelkopf-Block</h1><div class="lrow"><div><p>Bitte mit Ihrem Namen anmelden.</p></div>${cards}</div></div>
+  <div class="list" style="max-width:440px"><input id="ln" class="inp" placeholder="Name" autocomplete="username" autocapitalize="words" value="${esc(V.ln||'')}"><input id="lp" class="inp" type="password" placeholder="Kennwort" autocomplete="current-password"><button class="btn pri" data-a="login" ${V.busy?'disabled':''}>${V.busy?'Anmelden …':'Anmelden'}</button></div>
+  ${msgs()}
+  ${CLOUD?'':'<p class="proto">Verbindung wird aufgebaut … Für die erste Anmeldung braucht das Gerät Internet.</p>'}
+  ${V.setupNeeded?'<p class="proto">Es ist noch kein Admin eingerichtet.</p><button class="btn" data-a="toSetup">Ersteinrichtung starten</button>':'<p class="proto">Kennwort vergessen? Bitte beim Admin melden.</p>'}`}
+function setupV(){head('Ersteinrichtung',bBack('toLogin'));
+  return `<p>Sie legen jetzt den ersten Admin an. Mit diesem Namen und Kennwort melden Sie sich künftig an.</p>
+  <div class="list" style="max-width:440px"><input id="sn" class="inp" placeholder="Ihr Name" autocomplete="username"><input id="sp" class="inp" type="password" placeholder="Kennwort (mind. 8 Zeichen)" autocomplete="new-password"><input id="sp2" class="inp" type="password" placeholder="Kennwort wiederholen" autocomplete="new-password"><button class="btn pri" data-a="setupOk" ${V.busy?'disabled':''}>Admin anlegen</button></div>${msgs()}`}
+function pwV(){head('Kennwort ändern',bBack('home'));
+  return `<div class="list" style="max-width:440px"><input id="po" class="inp" type="password" placeholder="Bisheriges Kennwort" autocomplete="current-password"><input id="pn" class="inp" type="password" placeholder="Neues Kennwort (mind. 8 Zeichen)" autocomplete="new-password"><input id="pn2" class="inp" type="password" placeholder="Neues Kennwort wiederholen" autocomplete="new-password"><button class="btn pri" data-a="pwOk" ${V.busy?'disabled':''}>Kennwort ändern</button></div>${msgs()}`}
+function dbloadV(){head('Aus Datenbank laden',bBack('home'));const L=V.list;
+  return `${L&&L.length?'<input id="dq" class="inp" placeholder="Suchen, z. B. Backstubb 2025" autocomplete="off" style="margin-bottom:10px">':''}
+  <div class="list">${L==null?'<div class="empty">Lade Liste …</div>':L.length?L.map(x=>{const t=x.team+' '+localDate(x.datum)+(x.suffix?' '+x.suffix:'');const here=S.blocks.some(b=>b.oldId===x.id);return `<button class="item" data-a="dl" data-id="${esc(x.id)}" data-t="${esc(t.toLowerCase())}" style="text-align:left"><span style="flex:1"><b>${esc(t)}</b><small>${(x.spieler||[]).length} Spieler · ${x.spiele} Spiele${x.locked?' · abgeschlossen':''}${here?' · schon auf diesem Gerät':''}</small></span></button>`}).join(''):'<div class="empty">In der Datenbank liegen noch keine Blöcke Ihrer Gruppen.</div>'}</div>${msgs()}`}
+function bulkV(){head('Alte Blöcke importieren',bBack('home'));
+  return `<p>Wählen Sie eine oder mehrere JSON-Dateien aus der bisherigen App (Block-Exporte) oder einen Gesamt-Export der Cloudant-Datenbank. Die Blöcke werden direkt in die Datenbank hochgeladen. Ein Block, der dort schon liegt, wird ersetzt.</p>
+  <input type="file" id="bulkf" class="inp" accept=".json,application/json" multiple ${V.busy?'disabled':''}>
+  <div class="list" style="margin-top:12px">${(V.log||[]).map(l=>`<div class="item"><span>${esc(l)}</span></div>`).join('')}</div>${V.busy?'<p class="proto">Bitte warten …</p>':''}${msgs()}`}
+function keepUF(){const g=id=>{const e=document.getElementById(id);return e?e.value:null};const n=g('un');if(n!=null)V.uf.name=n;V.uf.pw=g('up')??'';V.uf.pw2=g('up2')??''}
+
+/* ---------- Dialoge ---------- */
+function sheet(html){document.getElementById('dlg').innerHTML=`<div class="ov" data-a="closeDlg"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`}
+const close=()=>document.getElementById('dlg').innerHTML='';
+
+/* ---------- Render ---------- */
+function render(){
+  if(!SES&&V.view!=='login'&&V.view!=='setup')V={view:'login',setupNeeded:V.setupNeeded};
+  const app=document.getElementById('app');
+  app.innerHTML=V.view==='home'?home():V.view==='pick'?pick():V.view==='block'?block():V.view==='game'?editor():V.view==='stats'?stats():V.view==='bilanz'?bilanz():V.view==='groups'?groupsV():V.view==='users'?usersV():V.view==='login'?loginV():V.view==='setup'?setupV():V.view==='pw'?pwV():V.view==='dbload'?dbloadV():V.view==='bulk'?bulkV():chart();
+  if(V.view==='chart')drawChart();
+}
+
+/* ---------- Aktionen ---------- */
+/* Tischgröße: 4 (bei 4/5 Spielern) oder 6 (bei 6/7 Spielern) */
+const tsz=b=>b.players.length>=6?6:4;
+/* Geber: startet links, rückt nach jedem Spiel weiter – außer nach Solo oder Spiel, das nicht zustande kam */
+function dealerAt(b,i){let d=0;const ov=b.geber||{};
+  for(let j=0;j<=i;j++){if(ov[j]!=null){const k=b.players.indexOf(ov[j]);if(k>=0)d=k}
+    if(j===i||j>=b.games.length)break;const g=b.games[j];if(!(g.failed||isSolo(g)))d=(d+1)%b.players.length}
+  return d}
+const geberOn=b=>true;
+const EXCL={win:'lose',lose:'win',ansRe:'ansKo',ansKo:'ansRe',hochzeit:'braut',braut:'hochzeit',armut:'reicher',reicher:'armut'};
+const lim=k=>({ansRe:1,ansKo:1,hochzeit:1,armut:1,reicher:1,karl:1,karlX:1,schwein:1,braut:tsz(blk())===6?2:1,fuchs:tsz(blk())===6?3:2,fuchsX:tsz(blk())===6?3:2})[k];
+const NEED={braut:'hochzeit',armut:'reicher'};
+function why(k,f){
+  if((k==='hochzeit'||k==='braut')&&(f.armut.length||f.reicher.length))return 'nicht mit Armut';
+  if((k==='armut'||k==='reicher')&&(f.hochzeit.length||f.braut.length))return 'nicht mit Hochzeit';
+  if((k==='fuchs'||k==='fuchsX')&&f.schwein.length)return 'nicht mit Schweinen';
+  if(k==='schwein'&&(f.fuchs.length||f.fuchsX.length))return 'nicht mit Fuchs';
+  if(NEED[k]&&!f[NEED[k]].length)return 'erst '+(k==='braut'?'Hochzeit':'Reicher');
+  return ''}
+const locked=(k,f)=>!!why(k,f);
+function assign(k,n){const g=V.g,f=g.fields;if(f[k].includes(n))return;
+  const w=why(k,f);if(w){V.err=/Schwein|Fuchs/.test(w)?'Schweine und Fuchs gibt es nicht im selben Spiel.':w.startsWith('nicht')?'Armut/Reicher und Hochzeit/Braut gibt es nicht im selben Spiel.':k==='braut'?'Erst die Hochzeit eintragen, dann die Braut.':'Erst den Reichen eintragen, dann die Armut.';return}
+  const x=EXCL[k];if(x)f[x]=f[x].filter(y=>y!==n);if(k==='karl')f.karlX=[];if(k==='karlX')f.karl=[];
+  f[k].push(n);const m=lim(k);if(m)while(f[k].length>m)f[k].shift();
+  V.err=''}
+function openGame(i){const b=blk();V.gi=i;V.g=i==null?G(0,false,true,{}):JSON.parse(JSON.stringify(b.games[i]));V.sel=null;V.err='';V.view='game'}
+/* Hilfen für Aktionen, die auf die Datenbank warten */
+async function refresh(){D=await CLOUD.directory();store(KDIR,D);const me=D.users.find(u=>u.uid===SES.uid);if(me){SES={uid:me.uid,name:me.name,groups:me.groups,admin:me.admin};store(KSES,SES)}}
+function run(fn,ok){V.err='';V.ok='';V.busy=true;render();
+  Promise.resolve().then(fn).then(()=>{V.busy=false;if(ok)V.ok=ok;render()})
+    .catch(e=>{V.busy=false;V.err=(e&&e.message)||String(e);render()});return 'keep'}
+async function bulk(files){V.log=[];V.busy=true;V.err='';V.ok='';render();let n=0;
+  for(const f of files){let docs;
+    try{const o=JSON.parse(await f.text());docs=Array.isArray(o.rows)?o.rows.map(r=>r.doc).filter(d=>d&&Array.isArray(d.spiele)):Array.isArray(o.docs)?o.docs.filter(d=>Array.isArray(d.spiele)):[o];}
+    catch(e){V.log.push('✗ '+f.name+': keine gültige JSON-Datei');render();continue}
+    for(const o of docs){const t=(o.team||'?')+' '+localDate(o.datum)+(o.suffix?' '+o.suffix:'');
+      try{if(!Array.isArray(o.spiele)||!Array.isArray(o.spieler))throw new Error('kein Spielblock');
+        await CLOUD.uploadBlock(o._id||(uid()+uid()),o,SES.name);n++;V.log.push('✓ '+t)}
+      catch(e){V.log.push('✗ '+t+': '+e.message)}render()}}
+  V.busy=false;V.ok=n+' Block/Blöcke hochgeladen.';render()}
+const A={
+  home(){V={view:'home'}},
+  toBlock(){V.view='block';close()},
+  open(e){V={view:'block',bid:e.dataset.id,filter:''}},
+  newBlock(){const g=myGroups();if(!g.length){sheet('<h2>Keine Gruppe</h2><p>Sie sind noch keiner Gruppe zugeordnet. Bitte beim Admin melden.</p><button class="btn" data-a="closeDlg">OK</button>');return 'keep'}V={view:'pick',pick:{group:g[0],order:[],guests:[],fixed:[]}}},
+  seatOn(e){V.pick.order.push(e.dataset.n)},
+  seatOff(e){V.pick.order=V.pick.order.filter(x=>x!==e.dataset.n)},
+  mv(e){const o=V.pick.order,i=o.indexOf(e.dataset.n),j=i+ +e.dataset.d;if(j<0||j>=o.length||V.pick.fixed.includes(o[j]))return;[o[i],o[j]]=[o[j],o[i]]},
+  guest(){let v=document.getElementById('guest').value.trim();if(v&&!/\(G\)$/.test(v))v+='(G)';if(v&&!V.pick.order.includes(v)){V.pick.guests.push(v);V.pick.order.push(v)}},
+  pickOk(){const P=V.pick;if(P.add){const b=blk();b.players=P.order.slice();save();V.view='block'}else{const b={id:uid()+uid(),datum:new Date().toISOString(),group:P.group,date:today(),suffix:'',players:P.order.slice(),comment:'',closed:false,games:[]};S.blocks.push(b);save();V={view:'block',bid:b.id,filter:''}}},
+  delBlock(e){const b=S.blocks.find(x=>x.id===e.dataset.id);sheet(`<h2>Block löschen?</h2><p>${esc(title(b))} mit ${b.games.length} Spielen wird von diesem Gerät entfernt.</p><div class="row"><button class="btn" data-a="closeDlg">Abbrechen</button><button class="btn red" data-a="delBlockOk" data-id="${b.id}">Löschen</button></div>`);return 'keep'},
+  delBlockOk(e){S.blocks=S.blocks.filter(x=>x.id!==e.dataset.id);save();close()},
+  newGame(){openGame(null)},
+  editGame(e){if(blk().closed){V.err='';sheet('<h2>Block ist abgeschlossen</h2><p>Zum Bearbeiten erst im Menü aufschließen.</p><button class="btn" data-a="closeDlg">OK</button>');return 'keep'}openGame(+e.dataset.i)},
+  val(e){V.g.value+= +e.dataset.d},
+  re(e){V.g.reWon=e.dataset.v==='1'},
+  bock(){V.g.bock=!V.g.bock},
+  failed(){V.g.failed=!V.g.failed;V.err=''},
+  untag(e){const k=e.dataset.f,f=V.g.fields;f[k]=f[k].filter(x=>x!==e.dataset.n);for(const d in NEED)if(locked(d,f))f[d]=[]},
+  saveGame(){const g=V.g,b=blk();
+    if(g.failed){if(!Object.keys(FX).some(k=>g.fields[k].length)){V.err='Bitte den Verursacher in ein Feld legen.';return}g.value=0}
+    else{if(!g.fields.win.length||!g.fields.lose.length){V.err='Gewinner und Verlierer fehlen noch.';return}
+      if(g.bock&&Math.abs(g.value)%2){V.err='Ein Bockspiel braucht einen geraden Spielwert.';return}
+      const n=g.fields.win.length+g.fields.lose.length;if(n<4){V.err='Es müssen mindestens 4 Spieler beteiligt sein.';return}
+      const fx=g.fields;if(fx.fuchs.length&&!fx.fuchsX.length){V.err='Fuchs gefangen: bitte auch eintragen, wer den Fuchs verloren hat.';return}
+      if(fx.fuchsX.length&&!fx.fuchs.length){V.err='Fuchs verloren: bitte auch eintragen, wer den Fuchs gefangen hat.';return}
+      const side=x=>fx.win.includes(x)?'w':fx.lose.includes(x)?'l':'';
+      if(fx.braut.some(x=>fx.hochzeit.some(h=>side(h)!==side(x)))){V.err='Hochzeit und Braut müssen in derselben Partei sein.';return}
+      if(fx.reicher.some(x=>fx.armut.some(a=>side(a)!==side(x)))){V.err='Armut und Reicher müssen in derselben Partei sein.';return}
+      if(!fx.fuchs.every(a=>fx.fuchsX.some(c=>side(c)!==side(a)))||!fx.fuchsX.every(c=>fx.fuchs.some(a=>side(a)!==side(c)))){V.err='Fuchs: Zu jedem Fänger gehört ein Verlierer aus der anderen Partei (und umgekehrt).';return}}
+    if(V.gi==null)b.games.push(g);else b.games[V.gi]=g;save();V.view='block'},
+  setDealer(e){const b=blk(),n=e.dataset.n,nr=b.games.length+1;
+    sheet(`<h2>Geber festlegen</h2><p>Soll <b>${esc(n)}</b> jetzt als Geber markiert werden? Er gibt Spiel ${nr}, danach wandert die Markierung wie gewohnt weiter.</p><div class="row"><button class="btn" data-a="closeDlg">Abbrechen</button><button class="btn pri" data-a="setDealerOk" data-n="${esc(n)}">Ja, als Geber markieren</button></div>`);return 'keep'},
+  setDealerOk(e){const b=blk();b.geber=b.geber||{};b.geber[b.games.length]=e.dataset.n;save();close()},
+  moveUp(){const b=blk(),i=V.gi;if(!(i>0))return;[b.games[i-1],b.games[i]]=[b.games[i],b.games[i-1]];save();V.gi=i-1;V.err=''},
+  toGroups(){V={view:'groups'};close();if(CLOUD)return run(refresh)},
+  toUsers(){V={view:'users',uf:UF0()};close();if(CLOUD)return run(refresh)},
+  toBulk(){V={view:'bulk',log:[]};close()},
+  toPw(){V={view:'pw'};close()},
+  toLogin(){V={view:'login',setupNeeded:V.setupNeeded}},
+  toSetup(){V={view:'setup'}},
+  login(){const n=val('ln'),p=document.getElementById('lp').value;V.ln=n;V.ok='';
+    if(!CLOUD){V.err='Keine Verbindung zur Datenbank. Bitte Internet prüfen.';return}
+    if(!n||!p){V.err='Bitte Name und Kennwort eingeben.';return}
+    return run(async()=>{const me=await CLOUD.login(n,p);SES=me;store(KSES,me);try{D=await CLOUD.directory();store(KDIR,D)}catch(e){}V={view:'home'}})},
+  setupOk(){const n=val('sn'),p=document.getElementById('sp').value,p2=document.getElementById('sp2').value;
+    if(!n){V.err='Bitte Ihren Namen eingeben.';return}if(p.length<8){V.err='Das Kennwort braucht mindestens 8 Zeichen.';return}if(p!==p2){V.err='Die beiden Kennwörter stimmen nicht überein.';return}
+    return run(async()=>{const me=await CLOUD.firstAdmin(n,p);SES=me;store(KSES,me);D=await CLOUD.directory();store(KDIR,D);V={view:'groups',ok:'Willkommen! Legen Sie jetzt Ihre Gruppen an.'}})},
+  logout(){close();return run(async()=>{if(CLOUD)await CLOUD.logout();SES=null;store(KSES,null);V={view:'login'}})},
+  pwOk(){const o=document.getElementById('po').value,n=document.getElementById('pn').value,n2=document.getElementById('pn2').value;
+    if(n.length<8){V.err='Das neue Kennwort braucht mindestens 8 Zeichen.';return}if(n!==n2){V.err='Die beiden neuen Kennwörter stimmen nicht überein.';return}if(!CLOUD){V.err='Dafür braucht das Gerät Internet.';return}
+    return run(()=>CLOUD.changePassword(o,n),'Kennwort geändert.')},
+  refreshDir(){close();if(!CLOUD){V.err='Dafür braucht das Gerät Internet.';return}return run(refresh,'Nutzer und Gruppen aktualisiert.')},
+  tgEuro(e){const g=e.dataset.g,on=!D.groups[g].euro;return run(async()=>{await CLOUD.saveGroup(g,{euro:on});await refresh()})},
+  addGroup(){const v=val('ng');V.ok='';
+    if(!v){V.err='Bitte einen Namen eingeben.';return}
+    if(v.includes('/')){V.err='Der Name darf keinen Schrägstrich enthalten.';return}
+    if(Object.keys(D.groups).some(g=>g.toLowerCase()===v.toLowerCase())){V.err='Diese Gruppe gibt es schon.';return}
+    return run(async()=>{await CLOUD.saveGroup(v,{euro:false});await refresh()},'Gruppe „'+v+'“ angelegt.')},
+  ufG(e){keepUF();const g=e.dataset.g,a=V.uf.groups;V.uf.groups=a.includes(g)?a.filter(x=>x!==g):[...a,g];V.ok=''},
+  ufAdm(){keepUF();V.uf.admin=!V.uf.admin;V.ok=''},
+  editUser(e){const x=D.users.find(u=>u.uid===e.dataset.u);V.uf={name:x.name,groups:x.groups.slice(),edit:x.uid,admin:x.admin,pw:'',pw2:''};V.err='';V.ok='';setTimeout(()=>document.getElementById('uform')?.scrollIntoView({block:'start'}),0)},
+  ufNew(){V.uf=UF0();V.err='';V.ok=''},
+  saveUser(){keepUF();const u=V.uf,name=u.name.trim();V.ok='';
+    if(!name){V.err='Bitte einen Namen eingeben.';return}
+    if(!u.edit){
+      if(D.users.some(x=>CLOUD.slug(x.name)===CLOUD.slug(name))){V.err='Diesen Namen gibt es schon.';return}
+      if(u.pw.length<8){V.err='Das Kennwort braucht mindestens 8 Zeichen.';return}
+      if(u.pw!==u.pw2){V.err='Die beiden Kennwörter stimmen nicht überein.';return}}
+    if(!u.groups.length&&!u.admin){V.err='Bitte mindestens eine Gruppe auswählen.';return}
+    if(u.edit===SES.uid&&!u.admin){V.err='Sie können sich nicht selbst die Admin-Rechte nehmen.';return}
+    return run(async()=>{
+      if(u.edit)await CLOUD.saveUser(u.edit,{groups:u.groups,admin:u.admin});else await CLOUD.createUser(name,u.pw,u.groups,u.admin);
+      await refresh();V.uf=UF0()},u.edit?'Änderungen für '+name+' gespeichert.':'Nutzer '+name+' angelegt. Er meldet sich mit „'+name+'“ und dem Kennwort an.')},
+  delUser(){const u=V.uf;if(u.edit===SES.uid){V.err='Sie können sich nicht selbst löschen.';return}
+    sheet(`<h2>${esc(u.name)} löschen?</h2><p>Das Profil wird entfernt, ${esc(u.name)} kann die App dann nicht mehr nutzen. Seine Spiele in den Blöcken bleiben erhalten.</p><p class="proto">Den Anmelde-Zugang bitte zusätzlich in der Firebase-Konsole löschen (Sicherheit → Authentication → Nutzer).</p><div class="row"><button class="btn" data-a="closeDlg">Abbrechen</button><button class="btn red" data-a="delUserOk">Löschen</button></div>`);return 'keep'},
+  delUserOk(){const u=V.uf;close();return run(async()=>{await CLOUD.deleteUser(u.edit);await refresh();V.uf=UF0()},u.name+' gelöscht.')},
+  resetPw(){const u=V.uf;
+    sheet(`<h2>Kennwort von ${esc(u.name)} zurücksetzen</h2>
+    <p><b>1.</b> In der Firebase-Konsole: <b>Sicherheit → Authentication → Nutzer</b>. Die Zeile mit der Kennung <code>${esc(CLOUD.slug(u.name))}@…</code> suchen, rechts auf ⋮ und <b>„Konto löschen“</b>.</p>
+    <p><b>2.</b> Danach hier auf „Weiter“ tippen. ${esc(u.name)} wird mit denselben Gruppen neu angelegt, Sie vergeben nur ein neues Kennwort. Seine Spiele bleiben erhalten.</p>
+    <div class="row"><button class="btn" data-a="closeDlg">Abbrechen</button><button class="btn pri" data-a="resetPwOk">Weiter</button></div>`);return 'keep'},
+  resetPwOk(){const u=V.uf;close();return run(async()=>{await CLOUD.deleteUser(u.edit);await refresh();V.uf={name:u.name,groups:u.groups,edit:null,admin:u.admin,pw:'',pw2:''}},'Jetzt ein neues Kennwort für '+u.name+' eingeben und „Nutzer anlegen“ tippen.')},
+  delGame(){sheet(`<h2>Spiel ${V.gi+1} löschen?</h2><div class="row"><button class="btn" data-a="closeDlg">Abbrechen</button><button class="btn red" data-a="delGameOk">Löschen</button></div>`);return 'keep'},
+  delGameOk(){blk().games.splice(V.gi,1);save();close();V.view='block'},
+  menuBlock(){const b=blk();sheet(`<h2>${esc(title(b))}</h2><div class="menu">
+    <button data-a="toBlock">Spielzettel</button><button data-a="toStats">Statistik</button><button data-a="toBilanz">Bilanz</button><button data-a="toChart">Chart</button><hr>
+    <button data-a="comment">Kommentar</button><button data-a="addPlayer" ${b.closed?'disabled':''}>Spieler aufnehmen</button><button data-a="toggleClose">${b.closed?'Block aufschließen':'Block abschließen'}</button><hr>
+    <button data-a="export">Block exportieren (JSON)</button>${SES&&SES.admin?'<button data-a="upload">In Datenbank hochladen</button>':''}<hr><button data-a="home">Hauptmenü</button></div>`);return 'keep'},
+  menuHome(){const a=SES&&SES.admin;sheet(`<h2>Menü</h2><div class="menu">
+    ${a?'<button data-a="toGroups">Gruppen (Admin)</button><button data-a="toUsers">Nutzer (Admin)</button><button data-a="toBulk">Alte Blöcke importieren (Admin)</button><hr>':''}
+    <button data-a="toPw">Kennwort ändern</button><button data-a="refreshDir">Nutzer und Gruppen aktualisieren</button><hr><button data-a="logout">Abmelden</button></div>`);return 'keep'},
+  dbLoad(){close();if(!CLOUD){sheet('<h2>Keine Verbindung</h2><p>Zum Laden aus der Datenbank braucht das Gerät Internet.</p><button class="btn" data-a="closeDlg">OK</button>');return 'keep'}
+    V={view:'dbload',list:null};return run(async()=>{V.list=await CLOUD.listBlocks(SES)})},
+  dl(e){const id=e.dataset.id,here=S.blocks.find(b=>b.oldId===id);
+    if(here&&!e.dataset.force){sheet(`<h2>Block überschreiben?</h2><p>${esc(title(here))} liegt schon auf diesem Gerät. Mit der Fassung aus der Datenbank ersetzen? Änderungen, die nur auf diesem Gerät gemacht wurden, gehen dabei verloren.</p><div class="row"><button class="btn" data-a="closeDlg">Abbrechen</button><button class="btn red" data-a="dl" data-id="${esc(id)}" data-force="1">Ersetzen</button></div>`);return 'keep'}
+    close();return run(async()=>{const b=fromOld(await CLOUD.getBlock(id));b.oldId=id;const i=S.blocks.findIndex(x=>x.oldId===id);if(i>=0){b.id=S.blocks[i].id;S.blocks[i]=b}else S.blocks.push(b);save();V={view:'block',bid:b.id,filter:''}})},
+  upload(){if(!SES.admin)return;const b=blk();
+    sheet(`<h2>In Datenbank hochladen?</h2><p>${esc(title(b))} mit ${b.games.length} Spielen wird in die Datenbank geladen. Eine dort vorhandene Fassung wird ersetzt.</p><div class="row"><button class="btn" data-a="closeDlg">Abbrechen</button><button class="btn pri" data-a="uploadOk">Hochladen</button></div>`);return 'keep'},
+  uploadOk(){const b=blk(),id=b.oldId||b.id;
+    if(!CLOUD){sheet('<h2>Keine Verbindung</h2><p>Zum Hochladen braucht das Gerät Internet.</p><button class="btn" data-a="closeDlg">OK</button>');return 'keep'}
+    sheet('<h2>Lade hoch …</h2><p>Bitte warten.</p>');
+    CLOUD.uploadBlock(id,toOld(b),SES.name).then(()=>{b.oldId=id;save();sheet(`<h2>Hochgeladen</h2><p>${esc(title(b))} ist jetzt in der Datenbank.</p><button class="btn pri" data-a="closeDlg">OK</button>`)})
+      .catch(e=>sheet(`<h2>Hat nicht geklappt</h2><p>${esc(e.message)}</p><button class="btn" data-a="closeDlg">OK</button>`));return 'keep'},
+  toStats(){V.view='stats';close()},toBilanz(){V.view='bilanz';close()},toChart(){V.view='chart';close()},
+  toggleClose(){const b=blk();b.closed=!b.closed;save();close();V.view='block'},
+  addPlayer(){const b=blk();close();V.view='pick';V.pick={add:true,group:b.group,order:b.players.slice(),guests:[],fixed:b.players.slice()}},
+  comment(){const b=blk();sheet(`<h2>Kommentar</h2><textarea id="cmt" class="inp" style="font:16px Barlow,sans-serif;min-height:110px">${esc(b.comment)}</textarea><div class="row" style="margin-top:10px"><button class="btn" data-a="closeDlg">Abbrechen</button><button class="btn pri" data-a="commentOk">Speichern</button></div>`);return 'keep'},
+  commentOk(){blk().comment=document.getElementById('cmt').value.trim();save();close()},
+  export(){const b=blk(),txt=JSON.stringify(toOld(b),null,4),fn=('DoppelKopf_'+b.group+'_'+b.date+(b.suffix?'_'+b.suffix:'')+'.json').replace(/[^\w.\-äöüÄÖÜß]/g,'_');
+    try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download=fn;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}catch(e){}
+    sheet(`<h2>Export</h2><p>Die Datei <b>${esc(fn)}</b> wird heruntergeladen (Format der bisherigen App). Falls nicht, hier kopieren:</p><textarea id="exp" class="inp" readonly>${esc(txt)}</textarea><div class="row" style="margin-top:10px"><button class="btn pri" data-a="copy">Kopieren</button><button class="btn" data-a="closeDlg">Schließen</button><span id="cpd" class="proto"></span></div>`);return 'keep'},
+  copy(){const t=document.getElementById('exp').value;navigator.clipboard?.writeText(t).then(()=>{document.getElementById('cpd').textContent='Kopiert.'}).catch(()=>{document.getElementById('exp').select();document.getElementById('cpd').textContent='Bitte manuell kopieren.'});return 'keep'},
+  import(){sheet(`<h2>Spielblock aus Datei laden</h2><input type="file" id="file" accept=".json,application/json" class="inp"><p class="proto">oder JSON einfügen:</p><textarea id="imp" class="inp"></textarea><p id="ie" class="err"></p><div class="row"><button class="btn" data-a="closeDlg">Abbrechen</button><button class="btn pri" data-a="importOk">Laden</button></div>`);
+    document.getElementById('file').addEventListener('change',ev=>{const f=ev.target.files[0];if(f)f.text().then(t=>document.getElementById('imp').value=t)});return 'keep'},
+  importOk(){try{const o=JSON.parse(document.getElementById('imp').value);let b;
+      if(Array.isArray(o.spiele)&&Array.isArray(o.spieler))b=fromOld(o);
+      else if(Array.isArray(o.players)&&Array.isArray(o.games)){b=o;b.id=uid();b.games.forEach(g=>{g.fields=Object.assign(emptyF(),g.fields||{})})}
+      else throw 0;
+      S.blocks.push(b);save();close();V={view:'block',bid:b.id,filter:''}}
+    catch(e){document.getElementById('ie').textContent='Das ist kein Spielblock in diesem Format.';return 'keep'}},
+  closeDlg(){close();return 'keep'}
+};
+
+document.addEventListener('click',e=>{
+  const ov=e.target.classList?.contains('ov');if(ov){close();return}
+  const el=e.target.closest('[data-a]');
+  if(el&&!el.classList.contains('ov')){const f=A[el.dataset.a];if(f){const r=f(el);if(r!=='keep')render();else if(el.dataset.a==='closeDlg'||el.dataset.a==='delBlockOk'||el.dataset.a==='commentOk')render();return}}
+  if(V.view==='game'){const fd=e.target.closest('.field');if(fd&&V.sel){assign(fd.dataset.f,V.sel);render()}}
+});
+document.addEventListener('change',e=>{if(e.target.id==='bulkf'&&e.target.files.length&&CLOUD){bulk([...e.target.files]);return}const k=e.target.dataset.ch;if(k==='flt'){V.filter=e.target.value;render()}if(k==='grp'){V.pick.group=e.target.value;V.pick.order=[];render()}});
+document.addEventListener('input',e=>{if(e.target.id==='dq'){const q=e.target.value.toLowerCase().split(/\s+/).filter(Boolean);document.querySelectorAll('[data-a=dl]').forEach(x=>{x.hidden=!q.every(w=>x.dataset.t.includes(w))})}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches?.('input')){const go={ln:'login',lp:'login',sn:'setupOk',sp:'setupOk',sp2:'setupOk',po:'pwOk',pn:'pwOk',pn2:'pwOk',ng:'addGroup'}[e.target.id];if(go){e.preventDefault();const r=A[go]({dataset:{}});if(r!=='keep')render();return}}if((e.key==='Enter'||e.key===' ')&&V.view==='game'){const c=e.target.closest?.('.chip');if(c){V.sel=V.sel===c.dataset.p?null:c.dataset.p;render();e.preventDefault()}const fd=e.target.closest?.('.field');if(fd&&V.sel&&e.target===fd){assign(fd.dataset.f,V.sel);render();e.preventDefault()}}});
+
+/* Drag & Drop per Finger/Maus */
+let drag=null;
+document.addEventListener('pointerdown',e=>{const c=e.target.closest('.chip');if(!c||V.view!=='game')return;drag={n:c.dataset.p,x:e.clientX,y:e.clientY,on:false,el:c};c.setPointerCapture?.(e.pointerId)});
+document.addEventListener('pointermove',e=>{if(!drag)return;if(!drag.on&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>8){drag.on=true;drag.gh=drag.el.cloneNode(true);drag.gh.classList.add('ghost');document.body.appendChild(drag.gh)}
+  if(drag.on){drag.gh.style.left=e.clientX+'px';drag.gh.style.top=e.clientY+'px';document.querySelectorAll('.field.drop').forEach(x=>x.classList.remove('drop'));const f=document.elementFromPoint(e.clientX,e.clientY)?.closest('.field');if(f)f.classList.add('drop');
+    if(e.clientY>innerHeight-90)scrollBy(0,12);else if(e.clientY<140)scrollBy(0,-12)}});
+const endDrag=e=>{if(!drag)return;const d=drag;drag=null;if(d.on){d.gh.remove();const f=document.elementFromPoint(e.clientX,e.clientY)?.closest('.field');if(f)assign(f.dataset.f,d.n);render()}else{V.sel=V.sel===d.n?null:d.n;render()}};
+document.addEventListener('pointerup',endDrag);
+document.addEventListener('pointercancel',()=>{if(drag?.gh)drag.gh.remove();drag=null;document.querySelectorAll('.field.drop').forEach(x=>x.classList.remove('drop'))});
+
+/* Datenbank-Baustein anbinden (lädt im Hintergrund; ohne Internet arbeitet die App mit den gespeicherten Daten weiter) */
+function cloudReady(){CLOUD=window.Cloud;
+  CLOUD.onAuth(async u=>{
+    if(!u){if(SES){SES=null;store(KSES,null)}V={view:'login'};render();
+      CLOUD.setupNeeded().then(x=>{V.setupNeeded=x;if(V.view==='login')render()}).catch(()=>{});return}
+    try{const me=await CLOUD.me();SES=me;store(KSES,me);D=await CLOUD.directory();store(KDIR,D)}
+    catch(e){if(e.code==='no-profile'){await CLOUD.logout();return}}
+    if(V.view==='login'||V.view==='setup')V={view:'home'};render()});
+  render()}
+if(window.Cloud)cloudReady();else window.addEventListener('doko-cloud',cloudReady,{once:true});
+
+render();
+}
+
+/* Offline-Unterstützung: Service Worker registrieren */
+if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{})}
