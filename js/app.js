@@ -259,10 +259,10 @@ function setupV(){head('Ersteinrichtung',bBack('toLogin'));
 function pwV(){head('Kennwort ändern',bBack('home'));
   return `<div class="list" style="max-width:440px"><input id="po" class="inp" type="password" placeholder="Bisheriges Kennwort" autocomplete="current-password"><input id="pn" class="inp" type="password" placeholder="Neues Kennwort (mind. 8 Zeichen)" autocomplete="new-password"><input id="pn2" class="inp" type="password" placeholder="Neues Kennwort wiederholen" autocomplete="new-password"><button class="btn pri" data-a="pwOk" ${V.busy?'disabled':''}>Kennwort ändern</button></div>${msgs()}`}
 function dbloadV(){head('Aus Datenbank laden',bBack('home'));const L=V.list;
-  return `${L&&L.length?'<input id="dq" class="inp" placeholder="Suchen, z. B. Backstubb 2025" autocomplete="off" style="margin-bottom:10px">':''}
-  <div class="list">${L==null?'<div class="empty">Lade Liste …</div>':L.length?L.map(x=>{const t=x.team+' '+localDate(x.datum)+(x.suffix?' '+x.suffix:'');const here=S.blocks.some(b=>b.oldId===x.id);return `<button class="item" data-a="dl" data-id="${esc(x.id)}" data-t="${esc(t.toLowerCase())}" style="text-align:left"><span style="flex:1"><b>${esc(t)}</b><small>${(x.spieler||[]).length} Spieler · ${x.spiele} Spiele${x.locked?' · abgeschlossen':''}${here?' · schon auf diesem Gerät':''}</small></span></button>`}).join(''):'<div class="empty">In der Datenbank liegen noch keine Blöcke Ihrer Gruppen.</div>'}</div>${msgs()}`}
+  return `${L&&L.length?`<input id="dq" class="inp" placeholder="Suchen, z. B. Backstubb 2025" autocomplete="off" style="margin-bottom:6px"><p class="proto" id="dqn">${L.length} ${L.length===1?'Block':'Blöcke'}</p>`:''}${msgs()}
+  <div class="list">${L==null?'<div class="empty">Lade Liste …</div>':L.length?L.map(x=>{const t=x.team+' '+localDate(x.datum)+(x.suffix?' '+x.suffix:'');const here=S.blocks.some(b=>b.oldId===x.id);return `<div class="item dbi" data-t="${esc((t+' '+(x.spieler||[]).join(' ')+' '+(x.comment||'')).toLowerCase())}"><button class="grow" data-a="dl" data-id="${esc(x.id)}"><b>${esc(t)}</b><small>${(x.spieler||[]).length} Spieler · ${x.spiele} Spiele${x.locked?' · abgeschlossen':''}${here?' · schon auf diesem Gerät':''}${x.comment?' · '+esc(x.comment.split('\n')[0]):''}</small></button>${SES.admin?`<button class="btn" data-a="dbDel" data-id="${esc(x.id)}" data-t="${esc(t)}">Löschen</button>`:''}</div>`}).join(''):'<div class="empty">In der Datenbank liegen noch keine Blöcke Ihrer Gruppen.</div>'}</div>`}
 function bulkV(){head('Alte Blöcke importieren',bBack('home'));
-  return `<p>Wählen Sie eine oder mehrere JSON-Dateien aus: einzelne Block-Exporte, eine Liste aller Blöcke einer Gruppe oder einen Gesamt-Export der Cloudant-Datenbank. Die Blöcke werden direkt in die Datenbank hochgeladen. Doppelte Blöcke (gleicher Inhalt am gleichen Tag, nur andere Block-ID) werden erkannt und übersprungen, auch wenn sie schon in der Datenbank liegen.</p>
+  return `<p>Wählen Sie eine oder mehrere JSON-Dateien aus: einzelne Block-Exporte, eine Liste aller Blöcke einer Gruppe oder einen Gesamt-Export der Cloudant-Datenbank. Die Blöcke werden direkt in die Datenbank hochgeladen. Blöcke, die unverändert schon in der Datenbank liegen, werden übersprungen. Geänderte Blöcke (gleiche Block-ID, anderer Inhalt) werden aktualisiert. Doppelte Blöcke (gleicher Inhalt am gleichen Tag, nur andere Block-ID) werden erkannt und nicht noch einmal angelegt.</p>
   <input type="file" id="bulkf" class="inp" accept=".json,application/json" multiple ${V.busy?'disabled':''}>
   ${V.busy?`<p class="proto">${esc(V.prog||'Bitte warten …')} Bitte die Seite offen lassen.</p>`:''}${msgs()}
   <div class="list" style="margin-top:12px">${(V.log||[]).map(l=>`<div class="item"><span>${esc(l)}</span></div>`).join('')}</div>`}
@@ -325,18 +325,28 @@ async function bulk(files){V.log=[];V.busy=true;V.err='';V.ok='';V.prog='Lese Da
       if(list.length>ok.length)V.log.push('Hinweis: '+(list.length-ok.length)+' Einträge in '+f.name+' sind keine Spielblöcke und werden ignoriert.');
       all.push(...ok)}
     catch(e){V.log.push('✗ '+f.name+': keine gültige JSON-Datei')}}
-  let n=0,dup=0,err=0;
+  let neu=0,upd=0,same=0,dup=0,err=0;
   try{
     V.prog='Prüfe, was schon in der Datenbank liegt …';render();
-    const known=new Map();(await CLOUD.listBlocks(SES)).forEach(x=>{if(x.fp)known.set(x.fp,x.id)});
+    const byFp=new Map(),byId=new Map();
+    (await CLOUD.listBlocks(SES)).forEach(x=>{byId.set(x.id,x);if(x.fp)byFp.set(x.fp,x.id)});
+    // Ältere Einträge ohne Fingerabdruck einmalig nachrüsten, damit der Vergleich vollständig ist
+    const miss=[...byId.values()].filter(x=>!x.fp);
+    for(let k=0;k<miss.length;k++){V.prog=`Vergleichsdaten ergänzen: ${k+1} von ${miss.length} …`;if(k%5===0)render();
+      try{const fp=await fingerprint(await CLOUD.getBlock(miss[k].id));await CLOUD.setFingerprint(miss[k].id,fp);miss[k].fp=fp;if(!byFp.has(fp))byFp.set(fp,miss[k].id)}catch(e){}}
     for(let i=0;i<all.length;i++){const o=all[i],t=(o.team||'?')+' '+localDate(o.datum)+(o.suffix?' '+o.suffix:'');
       V.prog=`Block ${i+1} von ${all.length} …`;if(i%5===0)render();
-      try{const fp=await fingerprint(o);
-        if(known.has(fp)){dup++;V.log.push('↷ '+t+': schon vorhanden, übersprungen');continue}
-        await CLOUD.uploadBlock(o._id||('fp-'+fp),o,SES.name,fp);known.set(fp,o._id);n++}
+      try{const fp=await fingerprint(o),id=o._id||('fp-'+fp);
+        // 1. Inhalt liegt schon in der Datenbank: unter derselben ID = unverändert, unter anderer ID = Duplikat
+        if(byFp.has(fp)){if(byFp.get(fp)===id)same++;else{dup++;V.log.push('↷ '+t+': Duplikat eines vorhandenen Blocks, übersprungen')}continue}
+        // 2. Neu oder geändert (gleiche ID, anderer Inhalt): hochladen
+        const ex=byId.get(id);
+        await CLOUD.uploadBlock(id,o,SES.name,fp);
+        if(ex){upd++;V.log.push('⟳ '+t+': geändert, in der Datenbank aktualisiert')}else neu++;
+        byFp.set(fp,id);byId.set(id,{id,fp})}
       catch(e){err++;V.log.push('✗ '+t+': '+e.message)}}
   }catch(e){V.err=e.message}
-  V.busy=false;V.prog='';V.ok=`${n} Blöcke importiert, ${dup} Duplikate übersprungen${err?', '+err+' Fehler':''}.`;render()}
+  V.busy=false;V.prog='';V.ok=`${neu} neu, ${upd} aktualisiert, ${same} unverändert übersprungen, ${dup} Duplikate übersprungen${err?', '+err+' Fehler':''}.`;render()}
 const A={
   home(){V={view:'home'}},
   toBlock(){V.view='block';close()},
@@ -433,7 +443,14 @@ const A={
     V={view:'dbload',list:null};return run(async()=>{V.list=await CLOUD.listBlocks(SES)})},
   dl(e){const id=e.dataset.id,here=S.blocks.find(b=>b.oldId===id);
     if(here&&!e.dataset.force){sheet(`<h2>Block überschreiben?</h2><p>${esc(title(here))} liegt schon auf diesem Gerät. Mit der Fassung aus der Datenbank ersetzen? Änderungen, die nur auf diesem Gerät gemacht wurden, gehen dabei verloren.</p><div class="row"><button class="btn" data-a="closeDlg">Abbrechen</button><button class="btn red" data-a="dl" data-id="${esc(id)}" data-force="1">Ersetzen</button></div>`);return 'keep'}
-    close();return run(async()=>{const b=fromOld(await CLOUD.getBlock(id));b.oldId=id;const i=S.blocks.findIndex(x=>x.oldId===id);if(i>=0){b.id=S.blocks[i].id;S.blocks[i]=b}else S.blocks.push(b);save();V={view:'block',bid:b.id,filter:''}})},
+    close();return run(async()=>{let o;
+      try{o=await CLOUD.getBlock(id)}catch(err){if(err.code!=='not-found')throw err;
+        if(SES.admin){await CLOUD.deleteBlock(id);V.list=V.list.filter(x=>x.id!==id);V.ok='Dieser Block existiert nicht mehr in der Datenbank. Der übrig gebliebene Listeneintrag wurde entfernt.';return}
+        throw new Error('Dieser Block existiert nicht mehr in der Datenbank.')}
+      const b=fromOld(o);b.oldId=id;const i=S.blocks.findIndex(x=>x.oldId===id);if(i>=0){b.id=S.blocks[i].id;S.blocks[i]=b}else S.blocks.push(b);save();V={view:'block',bid:b.id,filter:''}})},
+  dbDel(e){const id=e.dataset.id;
+    sheet(`<h2>Aus der Datenbank löschen?</h2><p><b>${esc(e.dataset.t)}</b> wird endgültig aus der Datenbank gelöscht. Eine Kopie auf diesem Gerät bleibt erhalten.</p><div class="row"><button class="btn" data-a="closeDlg">Abbrechen</button><button class="btn red" data-a="dbDelOk" data-id="${esc(id)}">Löschen</button></div>`);return 'keep'},
+  dbDelOk(e){const id=e.dataset.id;close();return run(async()=>{await CLOUD.deleteBlock(id);V.list=V.list.filter(x=>x.id!==id);S.blocks.forEach(b=>{if(b.oldId===id)delete b.oldId});save()},'Block aus der Datenbank gelöscht.')},
   upload(){if(!SES.admin)return;const b=blk();
     sheet(`<h2>In Datenbank hochladen?</h2><p>${esc(title(b))} mit ${b.games.length} Spielen wird in die Datenbank geladen. Eine dort vorhandene Fassung wird ersetzt.</p><div class="row"><button class="btn" data-a="closeDlg">Abbrechen</button><button class="btn pri" data-a="uploadOk">Hochladen</button></div>`);return 'keep'},
   uploadOk(){const b=blk(),id=b.oldId||b.id;
@@ -468,7 +485,7 @@ document.addEventListener('click',e=>{
   if(V.view==='game'){const fd=e.target.closest('.field');if(fd&&V.sel){assign(fd.dataset.f,V.sel);render()}}
 });
 document.addEventListener('change',e=>{if(e.target.id==='bulkf'&&e.target.files.length&&CLOUD){bulk([...e.target.files]);return}const k=e.target.dataset.ch;if(k==='flt'){V.filter=e.target.value;render()}if(k==='grp'){V.pick.group=e.target.value;V.pick.order=[];render()}});
-document.addEventListener('input',e=>{if(e.target.id==='dq'){const q=e.target.value.toLowerCase().split(/\s+/).filter(Boolean);document.querySelectorAll('[data-a=dl]').forEach(x=>{x.hidden=!q.every(w=>x.dataset.t.includes(w))})}});
+document.addEventListener('input',e=>{if(e.target.id==='dq'){const q=e.target.value.toLowerCase().split(/\s+/).filter(Boolean);let n=0;document.querySelectorAll('.dbi').forEach(x=>{const h=!q.every(w=>x.dataset.t.includes(w));x.hidden=h;if(!h)n++});const c=document.getElementById('dqn');if(c)c.textContent=n+(q.length?(n===1?' passender':' passende'):'')+(n===1?' Block':' Blöcke')}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches?.('input')){const go={ln:'login',lp:'login',sn:'setupOk',sp:'setupOk',sp2:'setupOk',po:'pwOk',pn:'pwOk',pn2:'pwOk',ng:'addGroup'}[e.target.id];if(go){e.preventDefault();const r=A[go]({dataset:{}});if(r!=='keep')render();return}}if((e.key==='Enter'||e.key===' ')&&V.view==='game'){const c=e.target.closest?.('.chip');if(c){V.sel=V.sel===c.dataset.p?null:c.dataset.p;render();e.preventDefault()}const fd=e.target.closest?.('.field');if(fd&&V.sel&&e.target===fd){assign(fd.dataset.f,V.sel);render();e.preventDefault()}}});
 
 /* Drag & Drop per Finger/Maus */

@@ -130,3 +130,6 @@ textarea.inp{min-height:160px;font:13px/1.4 ui-monospace,monospace}
 .lrow{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .login p{margin:2px 0;opacity:.9;font-size:16px}
 .login svg{width:clamp(140px,36vw,190px);height:auto;flex:none;margin:-10px -8px -12px 0}
+
+/* Versteckte Elemente immer ausblenden (auch Listeneinträge mit display:flex) */
+[hidden]{display:none!important}
