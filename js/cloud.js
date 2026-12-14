@@ -122,6 +122,7 @@ window.Cloud = {
     b.set(doc(db, 'blockindex', id), summary(id, data, fp));
     await b.commit();
   }),
+  setFingerprint: wrap((id, fp) => setDoc(doc(db, 'blockindex', id), { fp }, { merge: true })),
   deleteBlock: wrap(async id => {
     const b = writeBatch(db);
     b.delete(doc(db, 'blocks', id)); b.delete(doc(db, 'blockindex', id));

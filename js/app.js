@@ -262,7 +262,7 @@ function dbloadV(){head('Aus Datenbank laden',bBack('home'));const L=V.list;
   return `${L&&L.length?`<input id="dq" class="inp" placeholder="Suchen, z. B. Backstubb 2025" autocomplete="off" style="margin-bottom:6px"><p class="proto" id="dqn">${L.length} ${L.length===1?'Block':'Blöcke'}</p>`:''}${msgs()}
   <div class="list">${L==null?'<div class="empty">Lade Liste …</div>':L.length?L.map(x=>{const t=x.team+' '+localDate(x.datum)+(x.suffix?' '+x.suffix:'');const here=S.blocks.some(b=>b.oldId===x.id);return `<div class="item dbi" data-t="${esc((t+' '+(x.spieler||[]).join(' ')+' '+(x.comment||'')).toLowerCase())}"><button class="grow" data-a="dl" data-id="${esc(x.id)}"><b>${esc(t)}</b><small>${(x.spieler||[]).length} Spieler · ${x.spiele} Spiele${x.locked?' · abgeschlossen':''}${here?' · schon auf diesem Gerät':''}${x.comment?' · '+esc(x.comment.split('\n')[0]):''}</small></button>${SES.admin?`<button class="btn" data-a="dbDel" data-id="${esc(x.id)}" data-t="${esc(t)}">Löschen</button>`:''}</div>`}).join(''):'<div class="empty">In der Datenbank liegen noch keine Blöcke Ihrer Gruppen.</div>'}</div>`}
 function bulkV(){head('Alte Blöcke importieren',bBack('home'));
-  return `<p>Wählen Sie eine oder mehrere JSON-Dateien aus: einzelne Block-Exporte, eine Liste aller Blöcke einer Gruppe oder einen Gesamt-Export der Cloudant-Datenbank. Die Blöcke werden direkt in die Datenbank hochgeladen. Doppelte Blöcke (gleicher Inhalt am gleichen Tag, nur andere Block-ID) werden erkannt und übersprungen, auch wenn sie schon in der Datenbank liegen.</p>
+  return `<p>Wählen Sie eine oder mehrere JSON-Dateien aus: einzelne Block-Exporte, eine Liste aller Blöcke einer Gruppe oder einen Gesamt-Export der Cloudant-Datenbank. Die Blöcke werden direkt in die Datenbank hochgeladen. Blöcke, die unverändert schon in der Datenbank liegen, werden übersprungen. Geänderte Blöcke (gleiche Block-ID, anderer Inhalt) werden aktualisiert. Doppelte Blöcke (gleicher Inhalt am gleichen Tag, nur andere Block-ID) werden erkannt und nicht noch einmal angelegt.</p>
   <input type="file" id="bulkf" class="inp" accept=".json,application/json" multiple ${V.busy?'disabled':''}>
   ${V.busy?`<p class="proto">${esc(V.prog||'Bitte warten …')} Bitte die Seite offen lassen.</p>`:''}${msgs()}
   <div class="list" style="margin-top:12px">${(V.log||[]).map(l=>`<div class="item"><span>${esc(l)}</span></div>`).join('')}</div>`}
@@ -325,18 +325,28 @@ async function bulk(files){V.log=[];V.busy=true;V.err='';V.ok='';V.prog='Lese Da
       if(list.length>ok.length)V.log.push('Hinweis: '+(list.length-ok.length)+' Einträge in '+f.name+' sind keine Spielblöcke und werden ignoriert.');
       all.push(...ok)}
     catch(e){V.log.push('✗ '+f.name+': keine gültige JSON-Datei')}}
-  let n=0,dup=0,err=0;
+  let neu=0,upd=0,same=0,dup=0,err=0;
   try{
     V.prog='Prüfe, was schon in der Datenbank liegt …';render();
-    const known=new Map();(await CLOUD.listBlocks(SES)).forEach(x=>{if(x.fp)known.set(x.fp,x.id)});
+    const byFp=new Map(),byId=new Map();
+    (await CLOUD.listBlocks(SES)).forEach(x=>{byId.set(x.id,x);if(x.fp)byFp.set(x.fp,x.id)});
+    // Ältere Einträge ohne Fingerabdruck einmalig nachrüsten, damit der Vergleich vollständig ist
+    const miss=[...byId.values()].filter(x=>!x.fp);
+    for(let k=0;k<miss.length;k++){V.prog=`Vergleichsdaten ergänzen: ${k+1} von ${miss.length} …`;if(k%5===0)render();
+      try{const fp=await fingerprint(await CLOUD.getBlock(miss[k].id));await CLOUD.setFingerprint(miss[k].id,fp);miss[k].fp=fp;if(!byFp.has(fp))byFp.set(fp,miss[k].id)}catch(e){}}
     for(let i=0;i<all.length;i++){const o=all[i],t=(o.team||'?')+' '+localDate(o.datum)+(o.suffix?' '+o.suffix:'');
       V.prog=`Block ${i+1} von ${all.length} …`;if(i%5===0)render();
-      try{const fp=await fingerprint(o);
-        if(known.has(fp)){dup++;V.log.push('↷ '+t+': schon vorhanden, übersprungen');continue}
-        await CLOUD.uploadBlock(o._id||('fp-'+fp),o,SES.name,fp);known.set(fp,o._id);n++}
+      try{const fp=await fingerprint(o),id=o._id||('fp-'+fp);
+        // 1. Inhalt liegt schon in der Datenbank: unter derselben ID = unverändert, unter anderer ID = Duplikat
+        if(byFp.has(fp)){if(byFp.get(fp)===id)same++;else{dup++;V.log.push('↷ '+t+': Duplikat eines vorhandenen Blocks, übersprungen')}continue}
+        // 2. Neu oder geändert (gleiche ID, anderer Inhalt): hochladen
+        const ex=byId.get(id);
+        await CLOUD.uploadBlock(id,o,SES.name,fp);
+        if(ex){upd++;V.log.push('⟳ '+t+': geändert, in der Datenbank aktualisiert')}else neu++;
+        byFp.set(fp,id);byId.set(id,{id,fp})}
       catch(e){err++;V.log.push('✗ '+t+': '+e.message)}}
   }catch(e){V.err=e.message}
-  V.busy=false;V.prog='';V.ok=`${n} Blöcke importiert, ${dup} Duplikate übersprungen${err?', '+err+' Fehler':''}.`;render()}
+  V.busy=false;V.prog='';V.ok=`${neu} neu, ${upd} aktualisiert, ${same} unverändert übersprungen, ${dup} Duplikate übersprungen${err?', '+err+' Fehler':''}.`;render()}
 const A={
   home(){V={view:'home'}},
   toBlock(){V.view='block';close()},
