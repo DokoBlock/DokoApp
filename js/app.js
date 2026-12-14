@@ -1,5 +1,5 @@
 /* Doppelkopf Block – App (Stand: aus dem Prototyp übernommen, ohne Datenbank) */
-const APP_VERSION='v15',APP_DATE='14.12.2026';   // bei jeder neuen Version anpassen (und VERSION in sw.js)
+const APP_VERSION='v16',APP_DATE='14.12.2026';   // bei jeder neuen Version anpassen (und VERSION in sw.js)
 {
 const KEY='doko-app-v1',KDIR='doko-dir',KSES='doko-session';
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
@@ -492,7 +492,7 @@ const A={
     <button data-a="export">Block exportieren (JSON)</button>${SES&&SES.admin?'<button data-a="upload">In Datenbank hochladen</button>':''}<hr><button data-a="home">Hauptmenü</button></div>`);return 'keep'},
   menuHome(){const a=SES&&SES.admin;sheet(`<h2>Menü</h2><div class="menu">
     ${a?'<button data-a="toGroups">Gruppen (Admin)</button><button data-a="toUsers">Nutzer (Admin)</button><button data-a="toBulk">Alte Blöcke importieren (Admin)</button><button data-a="toBackup">Gesamtexport / Sicherung (Admin)</button><hr>':''}
-    <button data-a="toPw">Kennwort ändern</button><button data-a="refreshDir">Nutzer und Gruppen aktualisieren</button><hr><button data-a="logout">Abmelden</button></div><p class="proto" style="text-align:center">Version ${typeof APP_VERSION!=='undefined'?APP_VERSION+' vom '+APP_DATE:''} · <a href="#" data-a="reloadApp">neueste Version laden</a></p>`);return 'keep'},
+    <button data-a="toPw">Kennwort ändern</button><hr><button data-a="logout">Abmelden</button></div><p class="proto" style="text-align:center">Version ${typeof APP_VERSION!=='undefined'?APP_VERSION+' vom '+APP_DATE:''} · <a href="#" data-a="reloadApp">neueste Version laden</a></p>`);return 'keep'},
   reloadApp(){close();sheet('<h2>Lade die neueste Version …</h2><p>Ihre Blöcke und Ihre Anmeldung bleiben erhalten.</p>');
     (async()=>{try{
       await Promise.all(['./','index.html','js/app.js','js/cloud.js','js/firebase-config.js','css/app.css','sw.js','manifest.webmanifest'].map(f=>fetch(f,{cache:'reload'}).catch(()=>{})));
@@ -579,6 +579,10 @@ function cloudReady(){CLOUD=window.Cloud;
     if(V.view==='login'||V.view==='setup')V={view:'home'};render()});
   render()}
 if(window.Cloud)cloudReady();else window.addEventListener('doko-cloud',cloudReady,{once:true});
+/* Nutzer und Gruppen still im Hintergrund aktualisieren, wenn die App wieder in den Vordergrund kommt (höchstens alle 5 Minuten) */
+let lastDir=Date.now();
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible'||!CLOUD||!SES||Date.now()-lastDir<5*60*1000)return;
+  lastDir=Date.now();refresh().then(()=>{if(['home','pick','groups','users'].includes(V.view)&&!V.busy)render()}).catch(()=>{})});
 
 render();
 bootStorage();
