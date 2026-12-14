@@ -29,7 +29,21 @@ const showEuro=b=>!!(D.groups[b.group]&&D.groups[b.group].euro);
 const val=id=>{const e=document.getElementById(id);return e?e.value.trim():''};
 const msgs=()=>`${V.err?`<p class="err">${esc(V.err)}</p>`:''}${V.ok?`<p class="ok">${esc(V.ok)}</p>`:''}`;
 let V={view:SES?'home':'login'};
-const save=()=>store(KEY,S);
+/* Gerätespeicher für die Blöcke: IndexedDB (viel Platz). Fällt sie aus, dient localStorage als Notlösung. */
+const IDB={db:null,
+  open(){return new Promise((res,rej)=>{const r=indexedDB.open('doko-block',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(this.db=r.result);r.onerror=()=>rej(r.error)})},
+  get(k){return new Promise((res,rej)=>{const q=this.db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})},
+  put(k,v){return new Promise((res,rej)=>{const t=this.db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>res();t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)})}};
+let useIDB=false;
+function normalize(st){st.blocks.forEach(b=>b.games.forEach(g=>{const a=(g.fields&&g.fields.armutAbg)||[];g.fields=Object.assign(emptyF(),g.fields);a.forEach(n=>{if(!g.fields.armutNA.includes(n))g.fields.armutNA.push(n)});delete g.fields.armutAbg}));return st}
+const save=()=>{if(!useIDB){store(KEY,S);return}
+  IDB.put('state',S).catch(e=>{V.err='Speichern auf dem Gerät hat nicht geklappt: '+((e&&e.message)||e);render()})};
+async function bootStorage(){
+  try{await IDB.open();let st=await IDB.get('state');
+    if(!st){const ls=load(KEY,null);if(ls&&Array.isArray(ls.blocks)){st=ls;await IDB.put('state',st)}}
+    useIDB=true;if(st&&Array.isArray(st.blocks)){S=normalize(st);try{localStorage.removeItem(KEY)}catch(e){}}
+    render()}
+  catch(e){useIDB=false}}
 const blk=()=>S.blocks.find(b=>b.id===V.bid);
 const title=b=>b.group+' '+b.date+(b.suffix?' '+b.suffix:'');
 /* ---------- Altes Format (Cloudant-Export) <-> App ---------- */
@@ -259,8 +273,10 @@ function setupV(){head('Ersteinrichtung',bBack('toLogin'));
 function pwV(){head('Kennwort ändern',bBack('home'));
   return `<div class="list" style="max-width:440px"><input id="po" class="inp" type="password" placeholder="Bisheriges Kennwort" autocomplete="current-password"><input id="pn" class="inp" type="password" placeholder="Neues Kennwort (mind. 8 Zeichen)" autocomplete="new-password"><input id="pn2" class="inp" type="password" placeholder="Neues Kennwort wiederholen" autocomplete="new-password"><button class="btn pri" data-a="pwOk" ${V.busy?'disabled':''}>Kennwort ändern</button></div>${msgs()}`}
 function dbloadV(){head('Aus Datenbank laden',bBack('home'));const L=V.list;
-  return `${L&&L.length?`<input id="dq" class="inp" placeholder="Suchen, z. B. Backstubb 2025" autocomplete="off" style="margin-bottom:6px"><p class="proto" id="dqn">${L.length} ${L.length===1?'Block':'Blöcke'}</p>`:''}${msgs()}
-  <div class="list">${L==null?'<div class="empty">Lade Liste …</div>':L.length?L.map(x=>{const t=x.team+' '+localDate(x.datum)+(x.suffix?' '+x.suffix:'');const here=S.blocks.some(b=>b.oldId===x.id);return `<div class="item dbi" data-t="${esc((t+' '+(x.spieler||[]).join(' ')+' '+(x.comment||'')).toLowerCase())}"><button class="grow" data-a="dl" data-id="${esc(x.id)}"><b>${esc(t)}</b><small>${(x.spieler||[]).length} Spieler · ${x.spiele} Spiele${x.locked?' · abgeschlossen':''}${here?' · schon auf diesem Gerät':''}${x.comment?' · '+esc(x.comment.split('\n')[0]):''}</small></button>${SES.admin?`<button class="btn" data-a="dbDel" data-id="${esc(x.id)}" data-t="${esc(t)}">Löschen</button>`:''}</div>`}).join(''):'<div class="empty">In der Datenbank liegen noch keine Blöcke Ihrer Gruppen.</div>'}</div>`}
+  return `${L&&L.length?`<div class="row"><input id="dq" class="inp" style="flex:1" placeholder="Suchen, z. B. Backstubb 2025" autocomplete="off" value="${esc(V.q||'')}" ${V.busy?'disabled':''}><button class="btn pri" id="dqall" data-a="loadAll" ${V.busy?'disabled':''}>Alle laden</button></div>
+  <p class="proto" id="dqn"></p>
+  <p class="proto">Einen Block antippen lädt ihn aufs Gerät und öffnet ihn. „Alle laden“ lädt alle Blöcke, die gerade angezeigt werden, nacheinander aufs Gerät. Blöcke, die schon auf dem Gerät sind, werden dabei übersprungen.</p>`:''}${V.busy&&V.prog?`<p class="proto">${esc(V.prog)}</p>`:''}${msgs()}
+  <div class="list">${L==null?'<div class="empty">Lade Liste …</div>':L.length?L.map(x=>{const t=x.team+' '+localDate(x.datum)+(x.suffix?' '+x.suffix:'');const here=S.blocks.some(b=>b.oldId===x.id);return `<div class="item dbi" data-id="${esc(x.id)}" data-t=""${esc((t+' '+(x.spieler||[]).join(' ')+' '+(x.comment||'')).toLowerCase())}"><button class="grow" data-a="dl" data-id="${esc(x.id)}"><b>${esc(t)}</b><small>${(x.spieler||[]).length} Spieler · ${x.spiele} Spiele${x.locked?' · abgeschlossen':''}${here?' · schon auf diesem Gerät':''}${x.comment?' · '+esc(x.comment.split('\n')[0]):''}</small></button>${SES.admin?`<button class="btn" data-a="dbDel" data-id="${esc(x.id)}" data-t="${esc(t)}">Löschen</button>`:''}</div>`}).join(''):'<div class="empty">In der Datenbank liegen noch keine Blöcke Ihrer Gruppen.</div>'}</div>`}
 function bulkV(){head('Alte Blöcke importieren',bBack('home'));
   return `<p>Wählen Sie eine oder mehrere JSON-Dateien aus: einzelne Block-Exporte, eine Liste aller Blöcke einer Gruppe oder einen Gesamt-Export der Cloudant-Datenbank. Die Blöcke werden direkt in die Datenbank hochgeladen. Blöcke, die unverändert schon in der Datenbank liegen, werden übersprungen. Geänderte Blöcke (gleiche Block-ID, anderer Inhalt) werden aktualisiert. Doppelte Blöcke (gleicher Inhalt am gleichen Tag, nur andere Block-ID) werden erkannt und nicht noch einmal angelegt.</p>
   <input type="file" id="bulkf" class="inp" accept=".json,application/json" multiple ${V.busy?'disabled':''}>
@@ -278,6 +294,7 @@ function render(){
   const app=document.getElementById('app');
   app.innerHTML=V.view==='home'?home():V.view==='pick'?pick():V.view==='block'?block():V.view==='game'?editor():V.view==='stats'?stats():V.view==='bilanz'?bilanz():V.view==='groups'?groupsV():V.view==='users'?usersV():V.view==='login'?loginV():V.view==='setup'?setupV():V.view==='pw'?pwV():V.view==='dbload'?dbloadV():V.view==='bulk'?bulkV():chart();
   if(V.view==='chart')drawChart();
+  if(V.view==='dbload')applyFilter();
 }
 
 /* ---------- Aktionen ---------- */
@@ -312,8 +329,8 @@ async function fingerprint(o){const c={};for(const k in o)if(!['_id','_rev','dat
   const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(canon(c)));return [...new Uint8Array(h)].slice(0,16).map(x=>x.toString(16).padStart(2,'0')).join('')}
 /* Hilfen für Aktionen, die auf die Datenbank warten */
 async function refresh(){D=await CLOUD.directory();store(KDIR,D);const me=D.users.find(u=>u.uid===SES.uid);if(me){SES={uid:me.uid,name:me.name,groups:me.groups,admin:me.admin};store(KSES,SES)}}
-function run(fn,ok){V.err='';V.ok='';V.busy=true;render();
-  Promise.resolve().then(fn).then(()=>{V.busy=false;if(ok)V.ok=ok;render()})
+function run(fn,ok){V.err='';V.ok='';V.done='';V.busy=true;render();
+  Promise.resolve().then(fn).then(()=>{V.busy=false;if(ok)V.ok=ok;else if(V.done)V.ok=V.done;render()})
     .catch(e=>{V.busy=false;V.err=(e&&e.message)||String(e);render()});return 'keep'}
 /* Import: einzelne Blöcke, Listen von Blöcken (Gruppen-Export) oder Cloudant-Gesamtexport; Duplikate werden übersprungen */
 async function bulk(files){V.log=[];V.busy=true;V.err='';V.ok='';V.prog='Lese Dateien …';render();
@@ -449,6 +466,13 @@ const A={
         if(SES.admin){await CLOUD.deleteBlock(id);V.list=V.list.filter(x=>x.id!==id);V.ok='Dieser Block existiert nicht mehr in der Datenbank. Der übrig gebliebene Listeneintrag wurde entfernt.';return}
         throw new Error('Dieser Block existiert nicht mehr in der Datenbank.')}
       const b=fromOld(o);b.oldId=id;const i=S.blocks.findIndex(x=>x.oldId===id);if(i>=0){b.id=S.blocks[i].id;S.blocks[i]=b}else S.blocks.push(b);save();V={view:'block',bid:b.id,filter:''}})},
+  loadAll(){const ids=[...document.querySelectorAll('.dbi:not([hidden])')].map(x=>x.dataset.id);
+    const todo=ids.filter(id=>!S.blocks.some(b=>b.oldId===id)),skip=ids.length-todo.length;
+    if(!todo.length){V.ok='Alle angezeigten Blöcke sind schon auf diesem Gerät.';V.err='';return}
+    return run(async()=>{let n=0,bad=0;
+      for(let i=0;i<todo.length;i++){V.prog=`Lade Block ${i+1} von ${todo.length} …`;render();
+        try{const b=fromOld(await CLOUD.getBlock(todo[i]));b.oldId=todo[i];S.blocks.push(b);n++;if(n%10===0)save()}catch(e){bad++}}
+      save();V.prog='';V.done=`${n} ${n===1?'Block':'Blöcke'} aufs Gerät geladen${skip?', '+skip+' waren schon da':''}${bad?', '+bad+' konnten nicht geladen werden':''}.`},'')},
   dbDel(e){const id=e.dataset.id;
     sheet(`<h2>Aus der Datenbank löschen?</h2><p><b>${esc(e.dataset.t)}</b> wird endgültig aus der Datenbank gelöscht. Eine Kopie auf diesem Gerät bleibt erhalten.</p><div class="row"><button class="btn" data-a="closeDlg">Abbrechen</button><button class="btn red" data-a="dbDelOk" data-id="${esc(id)}">Löschen</button></div>`);return 'keep'},
   dbDelOk(e){const id=e.dataset.id;close();return run(async()=>{await CLOUD.deleteBlock(id);V.list=V.list.filter(x=>x.id!==id);S.blocks.forEach(b=>{if(b.oldId===id)delete b.oldId});save()},'Block aus der Datenbank gelöscht.')},
@@ -486,7 +510,11 @@ document.addEventListener('click',e=>{
   if(V.view==='game'){const fd=e.target.closest('.field');if(fd&&V.sel){assign(fd.dataset.f,V.sel);render()}}
 });
 document.addEventListener('change',e=>{if(e.target.id==='bulkf'&&e.target.files.length&&CLOUD){bulk([...e.target.files]);return}const k=e.target.dataset.ch;if(k==='flt'){V.filter=e.target.value;render()}if(k==='grp'){V.pick.group=e.target.value;V.pick.order=[];render()}});
-document.addEventListener('input',e=>{if(e.target.id==='dq'){const q=e.target.value.toLowerCase().split(/\s+/).filter(Boolean);let n=0;document.querySelectorAll('.dbi').forEach(x=>{const h=!q.every(w=>x.dataset.t.includes(w));x.hidden=h;if(!h)n++});const c=document.getElementById('dqn');if(c)c.textContent=n+(q.length?(n===1?' passender':' passende'):'')+(n===1?' Block':' Blöcke')}});
+function applyFilter(){const q=(V.q||'').toLowerCase().split(/\s+/).filter(Boolean);let n=0;
+  document.querySelectorAll('.dbi').forEach(x=>{const h=!q.every(w=>x.dataset.t.includes(w));x.hidden=h;if(!h)n++});
+  const c=document.getElementById('dqn');if(c)c.textContent=n+(q.length?(n===1?' passender':' passende'):'')+(n===1?' Block':' Blöcke');
+  const b=document.getElementById('dqall');if(b)b.textContent='Alle laden ('+n+')'}
+document.addEventListener('input',e=>{if(e.target.id==='dq'){V.q=e.target.value;applyFilter()}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches?.('input')){const go={ln:'login',lp:'login',sn:'setupOk',sp:'setupOk',sp2:'setupOk',po:'pwOk',pn:'pwOk',pn2:'pwOk',ng:'addGroup'}[e.target.id];if(go){e.preventDefault();const r=A[go]({dataset:{}});if(r!=='keep')render();return}}if((e.key==='Enter'||e.key===' ')&&V.view==='game'){const c=e.target.closest?.('.chip');if(c){V.sel=V.sel===c.dataset.p?null:c.dataset.p;render();e.preventDefault()}const fd=e.target.closest?.('.field');if(fd&&V.sel&&e.target===fd){assign(fd.dataset.f,V.sel);render();e.preventDefault()}}});
 
 /* Drag & Drop per Finger/Maus */
@@ -511,11 +539,12 @@ function cloudReady(){CLOUD=window.Cloud;
 if(window.Cloud)cloudReady();else window.addEventListener('doko-cloud',cloudReady,{once:true});
 
 render();
+bootStorage();
 }
 
 /* Offline-Unterstützung: Service Worker registrieren */
 /* Neue Versionen: Der Service Worker lädt sie im Hintergrund, die App zeigt dann einen Hinweis zum Neuladen */
-const APP_VERSION='v5';
+const APP_VERSION='v6';
 function showUpdate(){if(document.getElementById('upd'))return;const b=document.createElement('button');b.id='upd';b.className='upd';
   b.textContent='Neue Version verfügbar – hier tippen zum Laden';b.addEventListener('click',()=>location.reload());document.body.appendChild(b)}
 if('serviceWorker' in navigator&&location.protocol==='https:'){
