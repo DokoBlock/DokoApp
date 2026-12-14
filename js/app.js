@@ -1,4 +1,5 @@
 /* Doppelkopf Block – App (Stand: aus dem Prototyp übernommen, ohne Datenbank) */
+const APP_VERSION='v10',APP_DATE='14.12.2026';   // bei jeder neuen Version anpassen (und VERSION in sw.js)
 {
 const KEY='doko-app-v1',KDIR='doko-dir',KSES='doko-session';
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
@@ -98,7 +99,8 @@ function home(){
   head('Doppelkopf Block','',`<button class="ib" data-a="menuHome" aria-label="Menü">${ic.menu}</button>`);
   return `<div class="login"><h1>Mobiler Doppelkopf-Block</h1><div class="lrow"><div><p>Angemeldet als: <b>${esc(SES.name)}</b>${SES.admin?' (Admin)':''}</p><p>Gruppen: ${myGroups().map(esc).join(', ')||'–'}</p></div>${cards}</div></div>
   <div class="tiles"><button class="btn pri" data-a="newBlock">Neuen Spielblock anlegen</button><button class="btn pri" data-a="toLocal">Spielblock öffnen</button><button class="btn" data-a="import">Spielblock aus Datei laden</button><button class="btn" data-a="dbLoad">Spielblock aus DB laden</button></div>
-  ${msgs()}<p class="proto" style="text-align:center">${S.blocks.length} ${S.blocks.length===1?'Spielblock':'Spielblöcke'} auf diesem Gerät. Sie gehen auch ohne Internet.</p>`;
+  ${msgs()}<p class="proto" style="text-align:center">${S.blocks.length} ${S.blocks.length===1?'Spielblock':'Spielblöcke'} auf diesem Gerät. Ein Zugriff ist auch offline möglich.</p>
+  <p class="proto ver">Version ${typeof APP_VERSION!=='undefined'?APP_VERSION+' vom '+APP_DATE:''}</p>`;
 }
 
 /* ---------- Spielblöcke auf diesem Gerät ---------- */
@@ -111,15 +113,15 @@ function localV(){head('Spielblock öffnen',bBack('home'));
 /* ---------- Spielerwahl (neuer Block / Spieler hinzufügen) ---------- */
 function pick(){
   const P=V.pick;const pool=[...members(P.group),...P.guests].filter(n=>!P.fixed.includes(n));
-  head(P.add?'Spieler aufnehmen':'Neuer Spielblock',bBack(P.add?'toBlock':'home'));
+  head(P.add?'Spieler & Sitzplätze':'Neuer Spielblock',bBack(P.add?'toBlock':'home'));
   const order=P.add?P.order:P.order;
   return `${P.add?'':`<label class="proto" for="grp">Gruppe</label><select id="grp" class="sel" data-ch="grp" style="width:100%">${myGroups().map(g=>`<option ${g===P.group?'selected':''}>${esc(g)}</option>`).join('')}</select>`}
   <h2>${P.add?'Wer kommt dazu?':'Wer spielt mit?'}</h2>
   <div class="seat">${pool.filter(n=>!order.includes(n)).map(n=>`<button class="item" data-a="seatOn" data-n="${esc(n)}"><span class="chk"></span><b>${esc(n)}</b></button>`).join('')||'<div class="proto">Alle sitzen am Tisch.</div>'}</div>
   <div class="row" style="margin-top:8px"><input id="guest" class="inp" style="flex:1" placeholder="Gast hinzufügen" autocomplete="off"><button class="btn" data-a="guest">+ Gast</button></div>
   <h2>Sitzreihenfolge</h2>
-  <div class="seat">${order.map((n,i)=>{const fx=P.fixed.includes(n);return `<div class="item on"><span class="chk">✓</span><b style="flex:1">${i+1}. ${esc(n)}${fx?' <small>(sitzt schon)</small>':''}</b>${fx?'':`<div class="pos"><button data-a="mv" data-n="${esc(n)}" data-d="-1" aria-label="nach vorn">↑</button><button data-a="mv" data-n="${esc(n)}" data-d="1" aria-label="nach hinten">↓</button><button data-a="seatOff" data-n="${esc(n)}" aria-label="entfernen">✕</button></div>`}</div>`}).join('')||'<div class="empty">Spieler oben antippen.</div>'}</div>
-  <div class="foot"><button class="btn" data-a="${P.add?'toBlock':'home'}">Abbrechen</button><button class="btn pri" data-a="pickOk" ${order.length-(P.fixed.length)<1||(!P.add&&order.length<4)?'disabled':''}>OK</button></div>`;
+  <div class="seat">${order.map((n,i)=>{const fx=P.fixed.includes(n);return `<div class="item on"><span class="chk">✓</span><b style="flex:1">${i+1}. ${esc(n)}${fx?' <small>(sitzt schon)</small>':''}</b><div class="pos"><button data-a="mv" data-n="${esc(n)}" data-d="-1" aria-label="nach vorn">↑</button><button data-a="mv" data-n="${esc(n)}" data-d="1" aria-label="nach hinten">↓</button>${fx?'':`<button data-a="seatOff" data-n="${esc(n)}" aria-label="entfernen">✕</button>`}</div></div>`}).join('')||'<div class="empty">Spieler oben antippen.</div>'}</div>
+  <div class="foot"><button class="btn" data-a="${P.add?'toBlock':'home'}">Abbrechen</button><button class="btn pri" data-a="pickOk" ${!P.add&&order.length<4?'disabled':''}>OK</button></div>`;
 }
 
 /* ---------- Block ---------- */
@@ -132,7 +134,7 @@ function block(){
     return `<tr class="${g.failed?'x':''}" data-a="editGame" data-i="${i}">${b.players.map(n=>{let c=g.failed?(n===cause?'c':'o'):g.fields.win.includes(n)?'w':g.fields.lose.includes(n)?'l':'o';return `<td class="${c}">${run[n]}</td>`}).join('')}<td class="n"><span class="nb ${f&&match(g,f)?'h':''} ${g.bock?'b':''}">${i+1}</span></td></tr>`}).join('');
   return `<div class="bar"><label for="flt">Hervorheben</label><select id="flt" class="sel" data-ch="flt">${Object.entries(FILTERS).map(([k,v])=>`<option value="${k}" ${k===f?'selected':''}>${v}</option>`).join('')}</select></div>
   ${b.comment?`<div class="cmt">${esc(b.comment)}</div>`:''}
-  <div class="tw"><table class="blk"><thead><tr>${b.players.map((n,i)=>`<th class="${!b.closed&&geberOn(b)&&i===dealerAt(b,b.games.length)?'dl':''}" ${!b.closed&&geberOn(b)?`data-a="setDealer" data-n="${esc(n)}" role="button" tabindex="0" style="cursor:pointer"`:''}>${esc(n)}</th>`).join('')}<th>#</th></tr></thead><tbody>${rows}</tbody>
+  <div class="tw stick"><table class="blk"><thead><tr>${b.players.map((n,i)=>`<th class="${!b.closed&&geberOn(b)&&i===dealerAt(b,b.games.length)?'dl':''}" ${!b.closed&&geberOn(b)?`data-a="setDealer" data-n="${esc(n)}" role="button" tabindex="0" style="cursor:pointer"`:''}>${esc(n)}</th>`).join('')}<th>#</th></tr></thead><tbody>${rows}</tbody>
   <tfoot><tr>${b.players.map(n=>`<td>${run[n]}${showEuro(b)?`<small>${euro(run[n])} €</small>`:''}</td>`).join('')}<td></td></tr></tfoot></table>
   ${b.games.length?'':'<div class="empty">Noch kein Spiel. Mit + geht es los.</div>'}</div>
   <p class="proto">Zeile antippen = Spiel bearbeiten. Roter Ring an der Nummer = Bockspiel. Dunkelgrau = hat nicht mitgespielt, hellgrau = Verursacher. ${geberOn(b)?'Gelber Name = gibt als Nächstes, Namen antippen = Geber neu setzen.':'Geber-Markierung ist aus (Menü).'}</p>`;
@@ -297,6 +299,7 @@ function render(){
   if(!SES&&V.view!=='login'&&V.view!=='setup')V={view:'login',setupNeeded:V.setupNeeded};
   const app=document.getElementById('app');
   app.innerHTML=V.view==='home'?home():V.view==='pick'?pick():V.view==='block'?block():V.view==='game'?editor():V.view==='stats'?stats():V.view==='bilanz'?bilanz():V.view==='groups'?groupsV():V.view==='users'?usersV():V.view==='login'?loginV():V.view==='setup'?setupV():V.view==='pw'?pwV():V.view==='dbload'?dbloadV():V.view==='bulk'?bulkV():V.view==='local'?localV():chart();
+  const hd=document.getElementById('hd');if(hd)document.documentElement.style.setProperty('--hdh',hd.offsetHeight+'px');
   if(V.view==='chart')drawChart();
   if(V.view==='dbload'||V.view==='local')applyFilter();
 }
@@ -369,15 +372,15 @@ async function bulk(files){V.log=[];V.busy=true;V.err='';V.ok='';V.prog='Lese Da
   }catch(e){V.err=e.message}
   V.busy=false;V.prog='';V.ok=`${neu} neu, ${upd} aktualisiert, ${same} unverändert übersprungen, ${dup} Duplikate übersprungen${err?', '+err+' Fehler':''}.`;render()}
 const A={
-  home(){V={view:'home'}},
+  home(){V={view:'home'};close()},
   toBlock(){V.view='block';close()},
   open(e){V={view:'block',bid:e.dataset.id,filter:''}},
   newBlock(){const g=myGroups();if(!g.length){sheet('<h2>Keine Gruppe</h2><p>Sie sind noch keiner Gruppe zugeordnet. Bitte beim Admin melden.</p><button class="btn" data-a="closeDlg">OK</button>');return 'keep'}V={view:'pick',pick:{group:g[0],order:[],guests:[],fixed:[]}}},
   seatOn(e){V.pick.order.push(e.dataset.n)},
   seatOff(e){V.pick.order=V.pick.order.filter(x=>x!==e.dataset.n)},
-  mv(e){const o=V.pick.order,i=o.indexOf(e.dataset.n),j=i+ +e.dataset.d;if(j<0||j>=o.length||V.pick.fixed.includes(o[j]))return;[o[i],o[j]]=[o[j],o[i]]},
+  mv(e){const o=V.pick.order,i=o.indexOf(e.dataset.n),j=i+ +e.dataset.d;if(j<0||j>=o.length)return;[o[i],o[j]]=[o[j],o[i]]},
   guest(){let v=document.getElementById('guest').value.trim();if(v&&!/\(G\)$/.test(v))v+='(G)';if(v&&!V.pick.order.includes(v)){V.pick.guests.push(v);V.pick.order.push(v)}},
-  pickOk(){const P=V.pick;if(P.add){const b=blk();b.players=P.order.slice();save();V.view='block'}else{const b={id:uid()+uid(),datum:new Date().toISOString(),group:P.group,date:today(),suffix:'',players:P.order.slice(),comment:'',closed:false,games:[]};S.blocks.push(b);save();V={view:'block',bid:b.id,filter:''}}},
+  pickOk(){const P=V.pick;if(P.add){const b=blk(),cur=b.players[dealerAt(b,b.games.length)];b.players=P.order.slice();if(cur&&b.players[dealerAt(b,b.games.length)]!==cur){b.geber=b.geber||{};b.geber[b.games.length]=cur}save();V.view='block'}else{const b={id:uid()+uid(),datum:new Date().toISOString(),group:P.group,date:today(),suffix:'',players:P.order.slice(),comment:'',closed:false,games:[]};S.blocks.push(b);save();V={view:'block',bid:b.id,filter:''}}},
   delBlock(e){const b=S.blocks.find(x=>x.id===e.dataset.id);sheet(`<h2>Block löschen?</h2><p>${esc(title(b))} mit ${b.games.length} Spielen wird von diesem Gerät entfernt.</p><div class="row"><button class="btn" data-a="closeDlg">Abbrechen</button><button class="btn red" data-a="delBlockOk" data-id="${b.id}">Löschen</button></div>`);return 'keep'},
   delBlockOk(e){S.blocks=S.blocks.filter(x=>x.id!==e.dataset.id);save();close()},
   newGame(){openGame(null)},
@@ -456,11 +459,11 @@ const A={
   delGameOk(){blk().games.splice(V.gi,1);save();close();V.view='block'},
   menuBlock(){const b=blk();sheet(`<h2>${esc(title(b))}</h2><div class="menu">
     <button data-a="toBlock">Spielzettel</button><button data-a="toStats">Statistik</button><button data-a="toBilanz">Bilanz</button><button data-a="toChart">Chart</button><hr>
-    <button data-a="comment">Kommentar</button><button data-a="addPlayer" ${b.closed?'disabled':''}>Spieler aufnehmen</button><button data-a="toggleClose">${b.closed?'Block aufschließen':'Block abschließen'}</button><hr>
+    <button data-a="comment">Kommentar</button><button data-a="addPlayer" ${b.closed?'disabled':''}>Spieler & Sitzplätze</button><button data-a="toggleClose">${b.closed?'Block aufschließen':'Block abschließen'}</button><hr>
     <button data-a="export">Block exportieren (JSON)</button>${SES&&SES.admin?'<button data-a="upload">In Datenbank hochladen</button>':''}<hr><button data-a="home">Hauptmenü</button></div>`);return 'keep'},
   menuHome(){const a=SES&&SES.admin;sheet(`<h2>Menü</h2><div class="menu">
     ${a?'<button data-a="toGroups">Gruppen (Admin)</button><button data-a="toUsers">Nutzer (Admin)</button><button data-a="toBulk">Alte Blöcke importieren (Admin)</button><hr>':''}
-    <button data-a="toPw">Kennwort ändern</button><button data-a="refreshDir">Nutzer und Gruppen aktualisieren</button><hr><button data-a="logout">Abmelden</button></div><p class="proto" style="text-align:center">Version ${typeof APP_VERSION!=='undefined'?APP_VERSION:''} · <a href="#" data-a="reloadApp">neueste Version laden</a></p>`);return 'keep'},
+    <button data-a="toPw">Kennwort ändern</button><button data-a="refreshDir">Nutzer und Gruppen aktualisieren</button><hr><button data-a="logout">Abmelden</button></div><p class="proto" style="text-align:center">Version ${typeof APP_VERSION!=='undefined'?APP_VERSION+' vom '+APP_DATE:''} · <a href="#" data-a="reloadApp">neueste Version laden</a></p>`);return 'keep'},
   reloadApp(){close();sheet('<h2>Lade die neueste Version …</h2><p>Ihre Blöcke und Ihre Anmeldung bleiben erhalten.</p>');
     (async()=>{try{
       await Promise.all(['./','index.html','js/app.js','js/cloud.js','js/firebase-config.js','css/app.css','sw.js','manifest.webmanifest'].map(f=>fetch(f,{cache:'reload'}).catch(()=>{})));
@@ -554,7 +557,6 @@ bootStorage();
 
 /* Offline-Unterstützung: Service Worker registrieren */
 /* Neue Versionen: Der Service Worker lädt sie im Hintergrund, die App zeigt dann einen Hinweis zum Neuladen */
-const APP_VERSION='v9';
 function showUpdate(){if(document.getElementById('upd'))return;const b=document.createElement('button');b.id='upd';b.className='upd';
   b.textContent='Neue Version verfügbar – hier tippen zum Laden';b.addEventListener('click',()=>location.reload());document.body.appendChild(b)}
 if('serviceWorker' in navigator&&location.protocol==='https:'){
