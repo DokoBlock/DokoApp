@@ -149,3 +149,6 @@ textarea.inp{min-height:160px;font:13px/1.4 ui-monospace,monospace}
 
 /* Spielblock öffnen: drei Auswertungs-Knöpfe */
 .tiles3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:6px}
+
+/* Versionshistorie */
+.hist ul{margin:6px 0 2px;padding-left:20px;font-size:15px}.hist li{margin:2px 0}

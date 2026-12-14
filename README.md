@@ -62,4 +62,4 @@ Ein Spielblock wird im selben JSON-Format gespeichert und exportiert wie in der 
 
 ## Eine neue Version veröffentlichen
 
-Änderungen kommen als Pull Request. Nach dem Übernehmen („Merge“) ist die neue Version nach ein, zwei Minuten online. Damit Handys, die die App offline vorhalten, die neuen Dateien laden, wird in `sw.js` die Zeile `const VERSION = 'v2'` hochgezählt.
+Änderungen kommen als Pull Request. Nach dem Übernehmen („Merge“) ist die neue Version nach ein, zwei Minuten online. Bei jeder neuen Version werden drei Stellen angepasst: `VERSION` in `sw.js`, `APP_VERSION`/`APP_DATE` oben in `js/app.js` und ein neuer Eintrag oben in der Liste `HISTORY` in `js/app.js` (erscheint im Menü unter „Versionshistorie“).
