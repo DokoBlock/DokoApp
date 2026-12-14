@@ -1,5 +1,5 @@
 /* Doppelkopf Block – App (Stand: aus dem Prototyp übernommen, ohne Datenbank) */
-const APP_VERSION='v13',APP_DATE='14.12.2026';   // bei jeder neuen Version anpassen (und VERSION in sw.js)
+const APP_VERSION='v14',APP_DATE='14.12.2026';   // bei jeder neuen Version anpassen (und VERSION in sw.js)
 {
 const KEY='doko-app-v1',KDIR='doko-dir',KSES='doko-session';
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
@@ -284,6 +284,11 @@ function dbloadV(){head('Aus Datenbank laden',bBack('home'));const L=V.list;
   <p class="proto" id="dqn"></p>
   <p class="proto">Einen Block antippen lädt ihn aufs Gerät und öffnet ihn. „Alle laden“ lädt alle Blöcke, die gerade angezeigt werden, nacheinander aufs Gerät. Blöcke, die schon auf dem Gerät sind, werden dabei übersprungen.</p>`:''}${V.busy&&V.prog?`<p class="proto">${esc(V.prog)}</p>`:''}${msgs()}
   <div class="list">${L==null?'<div class="empty">Lade Liste …</div>':L.length?L.map(x=>{const t=x.team+' '+localDate(x.datum)+(x.suffix?' '+x.suffix:'');const here=S.blocks.some(b=>b.oldId===x.id);return `<div class="item dbi" data-id="${esc(x.id)}" data-t="${esc((t+' '+(x.spieler||[]).join(' ')+' '+(x.comment||'')).toLowerCase())}"><button class="grow" data-a="dl" data-id="${esc(x.id)}"><b>${esc(t)}</b><small>${(x.spieler||[]).length} Spieler · ${Number(x.spiele)||0} Spiele${x.locked?' · abgeschlossen':''}${here?' · schon auf diesem Gerät':''}${x.comment?' · '+esc(x.comment.split('\n')[0]):''}</small></button>${SES.admin?`<button class="btn" data-a="dbDel" data-id="${esc(x.id)}" data-t="${esc(t)}">Löschen</button>`:''}</div>`}).join(''):'<div class="empty">In der Datenbank liegen noch keine Blöcke Ihrer Gruppen.</div>'}</div>`}
+function backupV(){head('Gesamtexport',bBack('home'));
+  return `<p>Lädt <b>alle Spielblöcke aller Gruppen</b> aus der Datenbank und speichert sie als eine Datei auf diesem Gerät. Die Datei hat dasselbe Format wie die bisherigen Exporte und lässt sich über „Alte Blöcke importieren“ jederzeit wieder einspielen.</p>
+  <p class="proto">Empfehlung: etwa einmal im Monat sichern und die Datei an einem zweiten Ort aufbewahren (z. B. Cloud-Speicher oder USB-Stick).</p>
+  <button class="btn pri" data-a="backupGo" ${V.busy?'disabled':''}>Gesamtexport starten</button>
+  ${V.busy&&V.prog?`<p class="proto">${esc(V.prog)} Bitte die Seite offen lassen.</p>`:''}${msgs()}`}
 function bulkV(){head('Alte Blöcke importieren',bBack('home'));
   return `<p>Wählen Sie eine oder mehrere JSON-Dateien aus: einzelne Block-Exporte, eine Liste aller Blöcke einer Gruppe oder einen Gesamt-Export der Cloudant-Datenbank. Die Blöcke werden direkt in die Datenbank hochgeladen. Blöcke, die unverändert schon in der Datenbank liegen, werden übersprungen. Geänderte Blöcke (gleiche Block-ID, anderer Inhalt) werden aktualisiert. Doppelte Blöcke (gleicher Inhalt am gleichen Tag, nur andere Block-ID) werden erkannt und nicht noch einmal angelegt.</p>
   <input type="file" id="bulkf" class="inp" accept=".json,application/json" multiple ${V.busy?'disabled':''}>
@@ -299,7 +304,7 @@ const close=()=>document.getElementById('dlg').innerHTML='';
 function render(){
   if(!SES&&V.view!=='login'&&V.view!=='setup')V={view:'login',setupNeeded:V.setupNeeded};
   const app=document.getElementById('app');
-  app.innerHTML=V.view==='home'?home():V.view==='pick'?pick():V.view==='block'?block():V.view==='game'?editor():V.view==='stats'?stats():V.view==='bilanz'?bilanz():V.view==='groups'?groupsV():V.view==='users'?usersV():V.view==='login'?loginV():V.view==='setup'?setupV():V.view==='pw'?pwV():V.view==='dbload'?dbloadV():V.view==='bulk'?bulkV():V.view==='local'?localV():chart();
+  app.innerHTML=V.view==='home'?home():V.view==='pick'?pick():V.view==='block'?block():V.view==='game'?editor():V.view==='stats'?stats():V.view==='bilanz'?bilanz():V.view==='groups'?groupsV():V.view==='users'?usersV():V.view==='login'?loginV():V.view==='setup'?setupV():V.view==='pw'?pwV():V.view==='dbload'?dbloadV():V.view==='bulk'?bulkV():V.view==='local'?localV():V.view==='backup'?backupV():chart();
   const hd=document.getElementById('hd');if(hd)document.documentElement.style.setProperty('--hdh',hd.offsetHeight+'px');
   if(V.view==='chart')drawChart();
   if(V.view==='dbload'||V.view==='local')applyFilter();
@@ -414,6 +419,17 @@ const A={
   toGroups(){V={view:'groups'};close();if(CLOUD)return run(refresh)},
   toUsers(){V={view:'users',uf:UF0()};close();if(CLOUD)return run(refresh)},
   toLocal(){V={view:'local',q:''}},
+  toBackup(){V={view:'backup'};close()},
+  backupGo(){if(!CLOUD){V.err='Dafür braucht das Gerät Internet.';return}
+    return run(async()=>{V.prog='Lade die Liste aller Blöcke …';render();
+      const list=await CLOUD.listBlocks(SES);const out=[];let bad=0;
+      for(let i=0;i<list.length;i++){V.prog=`Lade Block ${i+1} von ${list.length} …`;if(i%5===0)render();
+        try{const o=await CLOUD.getBlock(list[i].id);delete o.hochgeladen;out.push(o)}catch(e){bad++}}
+      out.sort((a,b)=>String(a.datum).localeCompare(String(b.datum)));
+      const fn='DoppelKopf_Gesamtexport_'+today()+'.json',txt=JSON.stringify(out,null,1);
+      const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download=fn;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},5000);
+      const groups=[...new Set(out.map(o=>o.team))].sort();
+      V.prog='';V.done=`${out.length} Blöcke (${groups.join(', ')}) als „${fn}“ gespeichert, ${(txt.length/1048576).toFixed(1)} MB${bad?'. '+bad+' Blöcke konnten nicht gelesen werden':''}.`})},
   toBulk(){V={view:'bulk',log:[]};close()},
   toPw(){V={view:'pw'};close()},
   toLogin(){V={view:'login',setupNeeded:V.setupNeeded}},
@@ -467,7 +483,7 @@ const A={
     <button data-a="comment">Kommentar</button><button data-a="addPlayer" ${b.closed?'disabled':''}>Spieler & Sitzplätze</button><button data-a="toggleClose">${b.closed?'Block aufschließen':'Block abschließen'}</button><hr>
     <button data-a="export">Block exportieren (JSON)</button>${SES&&SES.admin?'<button data-a="upload">In Datenbank hochladen</button>':''}<hr><button data-a="home">Hauptmenü</button></div>`);return 'keep'},
   menuHome(){const a=SES&&SES.admin;sheet(`<h2>Menü</h2><div class="menu">
-    ${a?'<button data-a="toGroups">Gruppen (Admin)</button><button data-a="toUsers">Nutzer (Admin)</button><button data-a="toBulk">Alte Blöcke importieren (Admin)</button><hr>':''}
+    ${a?'<button data-a="toGroups">Gruppen (Admin)</button><button data-a="toUsers">Nutzer (Admin)</button><button data-a="toBulk">Alte Blöcke importieren (Admin)</button><button data-a="toBackup">Gesamtexport / Sicherung (Admin)</button><hr>':''}
     <button data-a="toPw">Kennwort ändern</button><button data-a="refreshDir">Nutzer und Gruppen aktualisieren</button><hr><button data-a="logout">Abmelden</button></div><p class="proto" style="text-align:center">Version ${typeof APP_VERSION!=='undefined'?APP_VERSION+' vom '+APP_DATE:''} · <a href="#" data-a="reloadApp">neueste Version laden</a></p>`);return 'keep'},
   reloadApp(){close();sheet('<h2>Lade die neueste Version …</h2><p>Ihre Blöcke und Ihre Anmeldung bleiben erhalten.</p>');
     (async()=>{try{
