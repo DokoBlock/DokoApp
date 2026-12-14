@@ -1,5 +1,5 @@
 /* Doppelkopf Block – App (Stand: aus dem Prototyp übernommen, ohne Datenbank) */
-const APP_VERSION='v10',APP_DATE='14.12.2026';   // bei jeder neuen Version anpassen (und VERSION in sw.js)
+const APP_VERSION='v11',APP_DATE='14.12.2026';   // bei jeder neuen Version anpassen (und VERSION in sw.js)
 {
 const KEY='doko-app-v1',KDIR='doko-dir',KSES='doko-session';
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
@@ -48,7 +48,7 @@ async function bootStorage(){
 const blk=()=>S.blocks.find(b=>b.id===V.bid);
 const title=b=>b.group+' '+b.date+(b.suffix?' '+b.suffix:'');
 /* ---------- Altes Format (Cloudant-Export) <-> App ---------- */
-const arr=v=>Array.isArray(v)?v.filter(Boolean):(v?[v]:[]);
+const arr=v=>Array.isArray(v)?v.flat(Infinity).filter(Boolean):(v?[v]:[]);
 const one=a=>a&&a.length?a[0]:'';
 function localDate(iso){const d=new Date(iso);return isNaN(d)?today():d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function fromOld(o){
@@ -334,6 +334,9 @@ function openGame(i){const b=blk();V.gi=i;V.g=i==null?G(0,false,true,{}):JSON.pa
 function canon(v){return Array.isArray(v)?'['+v.map(canon).join(',')+']':v&&typeof v==='object'?'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canon(v[k])).join(',')+'}':JSON.stringify(v)}
 async function fingerprint(o){const c={};for(const k in o)if(!['_id','_rev','datum','hochgeladen'].includes(k))c[k]=o[k];c.tag=String(o.datum||'').slice(0,10);
   const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(canon(c)));return [...new Uint8Array(h)].slice(0,16).map(x=>x.toString(16).padStart(2,'0')).join('')}
+/* Altdaten säubern: Firestore erlaubt keine Listen in Listen (z. B. braut: [["Frank"]] → ["Frank"]) */
+function flatArrays(v,cnt){if(Array.isArray(v)){if(v.some(Array.isArray)){cnt.n++;v=v.flat(Infinity)}return v.map(x=>flatArrays(x,cnt))}
+  if(v&&typeof v==='object'){const o={};for(const k in v)o[k]=flatArrays(v[k],cnt);return o}return v}
 /* Hilfen für Aktionen, die auf die Datenbank warten */
 async function refresh(){D=await CLOUD.directory();store(KDIR,D);const me=D.users.find(u=>u.uid===SES.uid);if(me){SES={uid:me.uid,name:me.name,groups:me.groups,admin:me.admin};store(KSES,SES)}}
 function run(fn,ok){V.err='';V.ok='';V.done='';V.busy=true;render();
@@ -358,9 +361,10 @@ async function bulk(files){V.log=[];V.busy=true;V.err='';V.ok='';V.prog='Lese Da
     const miss=[...byId.values()].filter(x=>!x.fp);
     for(let k=0;k<miss.length;k++){V.prog=`Vergleichsdaten ergänzen: ${k+1} von ${miss.length} …`;if(k%5===0)render();
       try{const fp=await fingerprint(await CLOUD.getBlock(miss[k].id));await CLOUD.setFingerprint(miss[k].id,fp);miss[k].fp=fp;if(!byFp.has(fp))byFp.set(fp,miss[k].id)}catch(e){}}
-    for(let i=0;i<all.length;i++){const o=all[i],t=(o.team||'?')+' '+localDate(o.datum)+(o.suffix?' '+o.suffix:'');
+    for(let i=0;i<all.length;i++){const t0=all[i],t=(t0.team||'?')+' '+localDate(t0.datum)+(t0.suffix?' '+t0.suffix:'');
       V.prog=`Block ${i+1} von ${all.length} …`;if(i%5===0)render();
-      try{const fp=await fingerprint(o),id=o._id||('fp-'+fp);
+      try{const cnt={n:0},o=flatArrays(t0,cnt),fp=await fingerprint(o),id=o._id||('fp-'+fp);
+        if(cnt.n)V.log.push('ℹ '+t+': '+cnt.n+' verschachtelte '+(cnt.n===1?'Liste':'Listen')+' aus der alten App geglättet');
         // 1. Inhalt liegt schon in der Datenbank: unter derselben ID = unverändert, unter anderer ID = Duplikat
         if(byFp.has(fp)){if(byFp.get(fp)===id)same++;else{dup++;V.log.push('↷ '+t+': Duplikat eines vorhandenen Blocks, übersprungen')}continue}
         // 2. Neu oder geändert (gleiche ID, anderer Inhalt): hochladen
