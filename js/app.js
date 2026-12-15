@@ -340,7 +340,7 @@ function keepUF(){const g=id=>{const e=document.getElementById(id);return e?e.va
 
 /* ---------- Versionshistorie (neueste zuerst) ---------- */
 const HISTORY=[
- ['v20','15.12.2026','Neues Logo und Farbschemata',['Neues Logo: Foto der Herz-Zehn und Kreuz-Dame als Band im Kopfbereich.','Menü „Darstellung“: Farbschema (Blau/Rot, Rot/Blau, Orange/Hellblau, Hellblau/Orange, Grün) und Schriftgröße im Spielblock (klein, mittel, groß) – pro Gerät wählbar.','Weiße Überschriften wahlweise mit feinem schwarzem Rand (Menü „Darstellung“).']],
+ ['v20','15.12.2026','Neues Logo und Farbschemata',['Neues Logo: Foto der Herz-Zehn und Kreuz-Dame als Band im Kopfbereich.','Menü „Darstellung“ (im Hauptmenü und im Menü des Spielblocks): Farbschema (Blau/Rot, Rot/Blau, Orange/Hellblau, Hellblau/Orange, Grün) und Schriftgröße im Spielblock (klein, mittel, groß) – pro Gerät wählbar.','Weiße Überschriften wahlweise mit feinem schwarzem Rand (Menü „Darstellung“).']],
  ['v19','14.12.2026','Versionshistorie',['Neuer Menüpunkt „Versionshistorie“: zeigt, wann was dazugekommen ist.']],
  ['v18','14.12.2026','Sortierung bei mehreren Blöcken',['Statistik, Bilanz und Chart über mehrere Blöcke: Spieler alphabetisch, Gäste (G) danach.']],
  ['v17','14.12.2026','Auswertung über mehrere Blöcke',['„Spielblock öffnen“: Knöpfe Statistik, Bilanz und Chart für alle angezeigten Blöcke.','Statistik zusätzlich mit Spieltagen, Blöcken, Summe und Ø pro Block.','Chart mit einem Punkt pro Block.','Menüpunkt „Nutzer und Gruppen aktualisieren“ entfernt (lädt beim Start automatisch).']],
@@ -360,7 +360,7 @@ const HISTORY=[
  ['v2','14.12.2026','Anmeldung und Datenbank',['Anmeldung mit Name und Kennwort, Admin- und Spieler-Rechte.','Gruppen und Nutzer verwalten, Blöcke laden und hochladen.','Import und Export im Format der bisherigen App.','Offline nutzbar, als App auf dem Startbildschirm.']],
  ['v1','14.12.2026','Erste Version',['Spielzettel, Spiel-Eingabe mit allen Ausfüllregeln, Statistik, Bilanz, Chart, Geber-Markierung.']]
 ];
-function farbeV(){head('Darstellung',bBack('home'));const cur=farbe(),gr=groesse();
+function farbeV(){head('Darstellung',bBack(V.zurueck||'home'));const cur=farbe(),gr=groesse();
   return `<p class="proto">Diese Einstellungen gelten nur für dieses Gerät. Jeder kann sie auf seinem Handy so wählen, wie es ihm gefällt.</p>
   <h2>Farbschema</h2>
   <div class="list">${FARBEN.map(([k,t,c1,c2])=>`<button class="item farb ${cur===k?'on':''}" data-a="setFarbe" data-k="${k}"><span class="sw" style="background:linear-gradient(90deg,${c1},${c2})"></span><b style="flex:1;text-align:left">${esc(t)}</b><span class="chk">${cur===k?'✓':''}</span></button>`).join('')}</div>
@@ -468,7 +468,7 @@ async function bulk(files){V.log=[];V.busy=true;V.err='';V.ok='';V.prog='Lese Da
   V.busy=false;V.prog='';V.ok=`${neu} neu, ${upd} aktualisiert, ${same} unverändert übersprungen, ${dup} Duplikate übersprungen${err?', '+err+' Fehler':''}.`;render()}
 const A={
   home(){V={view:'home'};close()},
-  toBlock(){V.view='block';close()},
+  toBlock(){V.view='block';delete V.zurueck;close()},
   open(e){V={view:'block',bid:e.dataset.id,filter:''}},
   newBlock(){const g=myGroups();if(!g.length){sheet('<h2>Keine Gruppe</h2><p>Sie sind noch keiner Gruppe zugeordnet. Bitte beim Admin melden.</p><button class="btn" data-a="closeDlg">OK</button>');return 'keep'}V={view:'pick',pick:{group:g[0],order:[],guests:[],fixed:[]}}},
   seatOn(e){V.pick.order.push(e.dataset.n)},
@@ -522,6 +522,7 @@ const A={
   toPw(){V={view:'pw'};close()},
   toHistory(){V={view:'history'};close()},
   toFarbe(){V={view:'farbe'};close()},
+  toFarbeBlock(){V.view='farbe';V.zurueck='toBlock';close()},
   setFarbe(e){setzeFarbe(e.dataset.k)},
   toggleRand(){setzeRand(!rand())},
   setGroesse(e){setzeGroesse(e.dataset.g)},
@@ -574,7 +575,7 @@ const A={
   menuBlock(){const b=blk();sheet(`<h2>${esc(title(b))}</h2><div class="menu">
     <button data-a="toBlock">Spielzettel</button><button data-a="toStats">Statistik</button><button data-a="toBilanz">Bilanz</button><button data-a="toChart">Chart</button><hr>
     <button data-a="comment">Kommentar</button><button data-a="addPlayer" ${b.closed?'disabled':''}>Spieler & Sitzplätze</button><button data-a="toggleClose">${b.closed?'Block aufschließen':'Block abschließen'}</button><hr>
-    <button data-a="export">Block exportieren (JSON)</button>${SES&&SES.admin?'<button data-a="upload">In Datenbank hochladen</button>':''}<hr><button data-a="home">Hauptmenü</button></div>`);return 'keep'},
+    <button data-a="export">Block exportieren (JSON)</button>${SES&&SES.admin?'<button data-a="upload">In Datenbank hochladen</button>':''}<hr><button data-a="toFarbeBlock">Darstellung</button><button data-a="home">Hauptmenü</button></div>`);return 'keep'},
   menuHome(){const a=SES&&SES.admin;sheet(`<h2>Menü</h2><div class="menu">
     ${a?'<button data-a="toGroups">Gruppen (Admin)</button><button data-a="toUsers">Nutzer (Admin)</button><button data-a="toBulk">Alte Blöcke importieren (Admin)</button><button data-a="toBackup">Gesamtexport / Sicherung (Admin)</button><hr>':''}
     <button data-a="toFarbe">Darstellung</button><button data-a="toHistory">Versionshistorie</button><button data-a="toPw">Kennwort ändern</button><hr><button data-a="logout">Abmelden</button></div><p class="proto" style="text-align:center">Version ${typeof APP_VERSION!=='undefined'?APP_VERSION+' vom '+APP_DATE:''} · <a href="#" data-a="reloadApp">neueste Version laden</a></p>`);return 'keep'},
