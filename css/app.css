@@ -217,3 +217,7 @@ html[data-farbe="ho"] .blk tfoot td{color:#14201a}
 html[data-kopf="farbe"] .blk th{background:var(--c1,var(--felt))}
 html[data-kopf="farbe"] .blk th+th{background:linear-gradient(90deg,var(--paper) 7px,var(--c1,var(--felt)) 7px)}
 html[data-kopf="farbe"]:not([data-rand="aus"]) .blk th{text-shadow:-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,1px 1px 0 #000,0 -1px 0 #000,0 1px 0 #000,-1px 0 0 #000,1px 0 0 #000}
+
+/* Gewinner/Verlierer: kräftig (Standard), mittel, blass (Menü „Darstellung“) */
+html[data-ton="mittel"]{--bw:#6de997;--bwt:#0d2a05;--bl:#dc7889;--blt:#2a0a10}
+html[data-ton="blass"]{--bw:#b6f4cb;--bwt:#14201a;--bl:#edbcc4;--blt:#14201a}
