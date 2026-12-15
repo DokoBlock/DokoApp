@@ -183,3 +183,10 @@ html[data-schrift="gross"] .blk th{font-size:20px;padding:9px 6px}
 html[data-schrift="gross"] .blk td{padding:9px 8px}
 html[data-schrift="gross"] .blk tfoot small{font-size:17px}
 html[data-schrift="gross"] .nb{width:34px;height:34px;font-size:18px}
+
+/* Kopfbereich: Unterlängen (g, p, y) nicht abschneiden; Kopfbereich der Startseite so breit wie die Kopfleiste */
+header h1{line-height:1.25;padding-bottom:2px}
+.login h1{line-height:1.2}
+html,body{overflow-x:clip}
+.login{margin-left:calc(50% - 50vw + var(--sbw,0px)/2);margin-right:calc(50% - 50vw + var(--sbw,0px)/2);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.login::after{width:min(64%,620px)}

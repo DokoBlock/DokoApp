@@ -11,6 +11,8 @@ const GROESSEN=[['klein','Klein'],['mittel','Mittel'],['gross','Groß']];
 function groesse(){let g='mittel';try{g=localStorage.getItem('doko-schrift')||'mittel'}catch(e){}return GROESSEN.some(x=>x[0]===g)?g:'mittel'}
 function setzeGroesse(g){document.documentElement.dataset.schrift=g;try{localStorage.setItem('doko-schrift',g)}catch(e){}}
 setzeFarbe(farbe());setzeRand(rand());setzeGroesse(groesse());
+function sbw(){document.documentElement.style.setProperty('--sbw',Math.max(0,innerWidth-document.documentElement.clientWidth)+'px')}
+addEventListener('resize',sbw);new ResizeObserver(sbw).observe(document.body);
 {
 const KEY='doko-app-v1',KDIR='doko-dir',KSES='doko-session';
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
