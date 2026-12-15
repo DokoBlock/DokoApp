@@ -1,16 +1,19 @@
 /* Doppelkopf Block – App (Stand: aus dem Prototyp übernommen, ohne Datenbank) */
-const APP_VERSION='v21',APP_DATE='15.12.2026';   // bei jeder neuen Version anpassen (und VERSION in sw.js)
+const APP_VERSION='1.20',APP_DATE='15.12.2026';   // bei jeder neuen Version anpassen (und VERSION in sw.js)
 /* Farbschema (pro Gerät): Schlüssel, Name, Verlauf links, Verlauf rechts */
-const FARBEN=[['br','Blau / Rot','#1f4fa0','#c8102e'],['rb','Rot / Blau','#c8102e','#1f4fa0'],['oh','Orange / Hellblau','#e5791e','#7ec3ec'],['ho','Hellblau / Orange','#7ec3ec','#e5791e'],['gruen','Grün','#0e4a36','#0e4a36']];
+const FARBEN=[['br','Blau','#1f4fa0','#c0c0c0'],['ho','Hellblau','#7ec3ec','#c0c0c0'],['oh','Orange','#e5791e','#c0c0c0'],['rb','Rot','#c8102e','#c0c0c0'],['gruen','Grün','#228b22','#c0c0c0']];
 function farbe(){let k='br';try{k=localStorage.getItem('doko-farbe')||'br'}catch(e){}return FARBEN.some(f=>f[0]===k)?k:'br'}
 function setzeFarbe(k){document.documentElement.dataset.farbe=k;try{localStorage.setItem('doko-farbe',k)}catch(e){}
   const f=FARBEN.find(x=>x[0]===k),m=document.querySelector('meta[name=theme-color]');if(f&&m)m.content=f[2]}
 function rand(){try{return localStorage.getItem('doko-rand')!=='aus'}catch(e){return true}}
+function kopf(){let k='farbe';try{k=localStorage.getItem('doko-kopf')||'farbe'}catch(e){}return k==='grau'?'grau':'farbe'}
+function setzeKopf(k){document.documentElement.dataset.kopf=k;try{localStorage.setItem('doko-kopf',k)}catch(e){}}
 function setzeRand(an){document.documentElement.dataset.rand=an?'an':'aus';try{localStorage.setItem('doko-rand',an?'an':'aus')}catch(e){}}
 const GROESSEN=[['klein','Klein'],['mittel','Mittel'],['gross','Groß']];
 function groesse(){let g='mittel';try{g=localStorage.getItem('doko-schrift')||'mittel'}catch(e){}return GROESSEN.some(x=>x[0]===g)?g:'mittel'}
 function setzeGroesse(g){document.documentElement.dataset.schrift=g;try{localStorage.setItem('doko-schrift',g)}catch(e){}}
-setzeFarbe(farbe());setzeRand(rand());setzeGroesse(groesse());
+setzeFarbe(farbe());setzeRand(rand());setzeKopf(kopf());
+setzeGroesse(groesse());
 function sbw(){document.documentElement.style.setProperty('--sbw',Math.max(0,innerWidth-document.documentElement.clientWidth)+'px')}
 addEventListener('resize',sbw);new ResizeObserver(sbw).observe(document.body);
 {
@@ -20,9 +23,19 @@ const store=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(
 let SES=load(KSES,null);                 // angemeldeter Nutzer {uid,name,groups,admin}
 let D=load(KDIR,{users:[],groups:{}});   // Nutzer und Gruppen (zwischengespeichert, damit es offline geht)
 let CLOUD=null;                          // Datenbank-Baustein (js/cloud.js), sobald geladen
+/* Darstellung im Nutzerprofil: gilt auf allen Geräten. Ohne Internet bleibt sie hier gespeichert und wird beim nächsten Mal übertragen. */
+const KDOFFEN='doko-darst-offen';let darstT=null;
+function darst(){return {farbe:farbe(),rand:rand()?'an':'aus',kopf:kopf(),schrift:groesse()}}
+function wendeDarstAn(d){if(!d||typeof d!=='object')return;
+  if(FARBEN.some(f=>f[0]===d.farbe))setzeFarbe(d.farbe);if(d.rand==='an'||d.rand==='aus')setzeRand(d.rand==='an');
+  if(d.kopf==='farbe'||d.kopf==='grau')setzeKopf(d.kopf);if(GROESSEN.some(g=>g[0]===d.schrift))setzeGroesse(d.schrift)}
+function darstSenden(){try{localStorage.setItem(KDOFFEN,'1')}catch(e){}clearTimeout(darstT);
+  darstT=setTimeout(()=>{if(!CLOUD||!SES||!CLOUD.saveDarstellung)return;CLOUD.saveDarstellung(darst()).then(()=>{try{localStorage.removeItem(KDOFFEN)}catch(e){}}).catch(()=>{})},700)}
+function profilAnmelden(me){const d=me&&me.darstellung;const ses=me&&{uid:me.uid,name:me.name,groups:me.groups,admin:me.admin};let offen=false;try{offen=localStorage.getItem(KDOFFEN)==='1'}catch(e){}
+  if(d&&!offen)wendeDarstAn(d);else if(me)setTimeout(darstSenden,0);return ses}
 const F={win:'Gewinner',lose:'Verlierer',ansRe:'Ansage Re',ansKo:'Ansage Kontra',hochzeit:'Hochzeit',braut:'Bräute',reicher:'Reicher',armut:'Armut',karl:'Karlchen',karlX:'Karlchen verhindert',fuchs:'Fuchs',fuchsX:'Fuchs verloren',dk:'Doppelkopf',schwein:'Schweine'};
 const FX={vergeben:'vergeben',armutNA:'Armut nicht angenommen',geschmissen:'geschmissen (5 Neunen)',verworfen:'verworfen'};
-const FILTERS={'':'– kein Filter –',ansage:'Ansage',armut:'Armut',bock:'Bockspiele',dk:'Doppelkopf',fuchs:'Fuchs',hochzeit:'Hochzeit',karl:'Karlchen',kontra:'Kontrasiege',schwein:'Schweine',solo:'Solospiele',zwei:'Zweistellig'};
+const FILTERS={'':'– kein Filter –',ansage:'Ansage',armut:'Armut',bock:'Bockspiele',braut:'Braut',dk:'Doppelkopf',fuchs:'Fuchs gefangen',fuchsX:'Fuchs verloren',hochzeit:'Hochzeit',karl:'Karlchen',karlX:'Karlchen verhindert',kontra:'Kontrasiege',reicher:'Reicher',schwein:'Schweine',solo:'Solospiele',zwei:'Zweistellig'};
 const ic={menu:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',back:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',lock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>'};
 const cards='<svg viewBox="0 0 196 196" role="img" aria-label="Zwei Kreuz-Damen"><defs><g id="kc"><circle cx="0" cy="-4.4" r="4.2"/><circle cx="-4.5" cy="1.7" r="4.2"/><circle cx="4.5" cy="1.7" r="4.2"/><path d="M-1.5 1L-3.8 9H3.8L1.5 1Z"/></g><clipPath id="qf"><rect x="17" y="9" width="66" height="122" rx="3"/></clipPath><g id="qn"><rect x="17" y="9" width="66" height="122" fill="#fbf5e9"/><path d="M33 52C27 64 27 88 22 100L30 100C33 84 35 66 41 56Z" fill="#fff" opacity=".9"/><path d="M67 52C73 64 73 88 78 100L70 100C67 84 65 66 59 56Z" fill="#fff" opacity=".9"/><path d="M12 131C14 106 29 93 50 93C71 93 86 106 88 131Z" fill="#c8102e"/><path d="M12 131C14 106 29 93 50 93C71 93 86 106 88 131" fill="none" stroke="#8e0c21" stroke-width="1"/><path d="M41 97H59L54 131H46Z" fill="#e2b33c" stroke="#9c7a17" stroke-width=".7"/><g transform="translate(50 112) scale(.55)" fill="#14201a"><use href="#kc"/></g><circle cx="50" cy="123" r="1.4" fill="#c8102e"/><circle cx="50" cy="102" r="1.4" fill="#c8102e"/><path d="M24 98Q30 105 36 99Q43 106 50 100Q57 106 64 99Q70 105 76 98L71 92Q50 86 29 92Z" fill="#fff" stroke="#d8cdb8" stroke-width=".7"/><path d="M45 76H55V92Q50 95 45 92Z" fill="#f2d2b6"/><path d="M43 87Q50 94 57 87" fill="none" stroke="#d4a72c" stroke-width="1.6"/><circle cx="50" cy="91.5" r="1.9" fill="#c8102e" stroke="#d4a72c" stroke-width=".8"/><circle cx="37.5" cy="69" r="6.2" fill="#4a2a1a"/><circle cx="62.5" cy="69" r="6.2" fill="#4a2a1a"/><path d="M34 67Q37.5 64 41 68M59 68Q62.5 64 66 67" fill="none" stroke="#7a4a2c" stroke-width="1"/><ellipse cx="50" cy="66" rx="10.5" ry="12.5" fill="#f2d2b6"/><path d="M39 64C38 50 62 50 61 64C60 58 56 54 50 54C44 54 40 58 39 64Z" fill="#4a2a1a"/><path d="M43.6 62.2Q45.5 61 47.4 62.2M52.6 62.2Q54.5 61 56.4 62.2" fill="none" stroke="#4a2a1a" stroke-width=".8"/><ellipse cx="45.5" cy="65.3" rx="1.7" ry="1.1" fill="#24406e"/><ellipse cx="54.5" cy="65.3" rx="1.7" ry="1.1" fill="#24406e"/><path d="M50 66.5Q48.8 70.5 51 71" fill="none" stroke="#c4937a" stroke-width=".8"/><circle cx="44" cy="70.5" r="2.2" fill="#e8a29a" opacity=".55"/><circle cx="56" cy="70.5" r="2.2" fill="#e8a29a" opacity=".55"/><path d="M47 74Q50 76.2 53 74Q50 72.8 47 74Z" fill="#c8102e"/><path d="M38 53L39.5 40L45 47L50 36L55 47L60.5 40L62 53Z" fill="#e2b33c" stroke="#9c7a17" stroke-width=".8"/><rect x="38" y="49.5" width="24" height="4" rx="1" fill="#d4a72c" stroke="#9c7a17" stroke-width=".6"/><circle cx="39.5" cy="40" r="1.5" fill="#f3d36b"/><circle cx="50" cy="36" r="1.7" fill="#f3d36b"/><circle cx="60.5" cy="40" r="1.5" fill="#f3d36b"/><circle cx="50" cy="45" r="1.7" fill="#c8102e"/><circle cx="44" cy="51.5" r="1.1" fill="#1f4fa0"/><circle cx="50" cy="51.5" r="1.1" fill="#c8102e"/><circle cx="56" cy="51.5" r="1.1" fill="#1f4fa0"/><path d="M33 110L38 82" stroke="#2e7d32" stroke-width="1.4"/><path d="M35.5 96Q30 92 29 96Q32 99 35.5 96Z" fill="#3c9a43"/><path d="M36.6 90Q42 87 43 90Q40 93 36.6 90Z" fill="#3c9a43"/><circle cx="38.4" cy="79.2" r="4.6" fill="#c8102e"/><path d="M38.4 77.4a1.8 1.8 0 1 1-1.8 1.8a3.2 3.2 0 1 0 3.2-3.2" fill="none" stroke="#8e0c21" stroke-width=".8"/><ellipse cx="32" cy="110" rx="5" ry="3.6" fill="#f2d2b6" transform="rotate(-25 32 110)"/><path d="M22 118Q26 108 32 110" fill="none" stroke="#f6e6c8" stroke-width="4"/></g><g id="cd"><rect x="0" y="0" width="100" height="140" rx="8" fill="#fff" stroke="#0a3628" stroke-width="1.2"/><g clip-path="url(#qf)"><rect x="17" y="9" width="66" height="122" fill="#fbf5e9"/><use href="#qn" transform="translate(50 131) scale(1.14) translate(-50 -131)"/></g><rect x="17" y="9" width="66" height="122" rx="3" fill="none" stroke="#14201a" stroke-width=".7"/><text x="3.6" y="22" font-size="16" font-weight="700" fill="#14201a" font-family="Georgia,serif">D</text><g transform="translate(9 32) scale(.62)" fill="#14201a"><use href="#kc"/></g><g transform="rotate(180 50 70)"><text x="3.6" y="22" font-size="16" font-weight="700" fill="#14201a" font-family="Georgia,serif">D</text><g transform="translate(9 32) scale(.62)" fill="#14201a"><use href="#kc"/></g></g></g></defs><g transform="translate(26 34) rotate(-13 50 70)"><rect x="4" y="5" width="100" height="140" rx="8" fill="#000" opacity=".22"/><use href="#cd"/></g><g transform="translate(76 24) rotate(9 50 70)"><rect x="4" y="5" width="100" height="140" rx="8" fill="#000" opacity=".25"/><use href="#cd"/></g></svg>';
 
@@ -100,13 +113,15 @@ function totals(b){const t={};b.players.forEach(n=>t[n]=0);b.games.forEach(g=>{c
 function match(g,f){const x=g.fields;switch(f){
   case 'kontra':return !g.failed&&!g.reWon&&x.win.length>0;
   case 'hochzeit':return x.hochzeit.length>0;case 'armut':return x.armut.length>0;
-  case 'schwein':return x.schwein.length>0;case 'karl':return x.karl.length+x.karlX.length>0;
-  case 'solo':return isSolo(g);case 'dk':return x.dk.length>0;case 'fuchs':return x.fuchs.length+x.fuchsX.length>0;
+  case 'schwein':return x.schwein.length>0;case 'karl':return x.karl.length>0;case 'karlX':return x.karlX.length>0;
+  case 'braut':return x.braut.length>0;case 'reicher':return x.reicher.length>0;case 'fuchsX':return x.fuchsX.length>0;
+  case 'solo':return isSolo(g);case 'dk':return x.dk.length>0;case 'fuchs':return x.fuchs.length>0;
   case 'zwei':return g.value>=10;case 'bock':return g.bock;case 'ansage':return x.ansRe.length+x.ansKo.length>0;}return false}
 
 function wer(g,f){const x=g.fields;if(!match(g,f))return [];switch(f){
   case 'ansage':return [...x.ansRe,...x.ansKo];case 'armut':return x.armut;case 'hochzeit':return x.hochzeit;
   case 'dk':return x.dk;case 'fuchs':return x.fuchs;case 'karl':return x.karl;case 'schwein':return x.schwein;
+  case 'braut':return x.braut;case 'reicher':return x.reicher;case 'fuchsX':return x.fuchsX;case 'karlX':return x.karlX;
   case 'solo':return x.win.length===1?x.win:x.lose;
   case 'kontra':case 'bock':case 'zwei':return x.win;}return []}
 
@@ -349,6 +364,7 @@ function keepUF(){const g=id=>{const e=document.getElementById(id);return e?e.va
 
 /* ---------- Versionshistorie (neueste zuerst) ---------- */
 const HISTORY=[
+ ['1.20','15.12.2026','Zwischenstand: neues Erscheinungsbild',['Farbschemata Blau, Hellblau, Orange, Rot und Grün (Forest Green); Verlauf zu 3/4 in der Themenfarbe, dann nach Silbergrau.','Spielerzeile im Spielblock wahlweise in der Themenfarbe oder grau (Menü „Darstellung“).','Die Darstellung wird mit dem Namen gespeichert und gilt auf jedem Gerät, auf dem man angemeldet ist.','Weitere Filter: Braut, Reicher, Karlchen verhindert, Fuchs verloren; „Karlchen“ und „Fuchs gefangen“ zählen nur noch das Erreichte.']],
  ['v21','15.12.2026','Spielzettel überarbeitet',['Filter unter dem Block; zur Auswahl stehen nur Filter, die im Block vorkommen.','Passende Spiele und betroffene Spieler gelb umrandet, dazu eine Zeile, die pro Spieler und gesamt zusammenzählt.','Info-Knopf (i) mit den wichtigsten Hinweisen statt Text unter dem Block; Bockspiele ohne eigenen Ring (dafür Filter „Bockspiele“).','Gesamtzeile in der Farbe des Farbschemas; kräftigeres Grün/Rot für Gewinner/Verlierer, neue Grautöne (Verursacher dunkelgrau).','Im abgeschlossenen Block lassen sich Spiele ansehen, aber nicht ändern.']],
  ['v20','15.12.2026','Neues Logo und Farbschemata',['Neues Logo: Foto der Herz-Zehn und Kreuz-Dame als rundes Medaillon rechts im Kopfbereich.','Menü „Darstellung“ (im Hauptmenü und im Menü des Spielblocks): Farbschema (Blau/Rot, Rot/Blau, Orange/Hellblau, Hellblau/Orange, Grün) und Schriftgröße im Spielblock (klein, mittel, groß) – pro Gerät wählbar.','Weiße Überschriften wahlweise mit feinem schwarzem Rand (Menü „Darstellung“).']],
  ['v19','14.12.2026','Versionshistorie',['Neuer Menüpunkt „Versionshistorie“: zeigt, wann was dazugekommen ist.']],
@@ -371,11 +387,13 @@ const HISTORY=[
  ['v1','14.12.2026','Erste Version',['Spielzettel, Spiel-Eingabe mit allen Ausfüllregeln, Statistik, Bilanz, Chart, Geber-Markierung.']]
 ];
 function farbeV(){head('Darstellung',bBack(V.zurueck||'home'));const cur=farbe(),gr=groesse();
-  return `<p class="proto">Diese Einstellungen gelten nur für dieses Gerät. Jeder kann sie auf seinem Handy so wählen, wie es ihm gefällt.</p>
+  return `<p class="proto">Jeder kann die Darstellung für sich selbst wählen. Sie wird mit Ihrem Namen gespeichert und gilt auf jedem Gerät, auf dem Sie angemeldet sind.</p>
   <h2>Farbschema</h2>
-  <div class="list">${FARBEN.map(([k,t,c1,c2])=>`<button class="item farb ${cur===k?'on':''}" data-a="setFarbe" data-k="${k}"><span class="sw" style="background:linear-gradient(90deg,${c1},${c2})"></span><b style="flex:1;text-align:left">${esc(t)}</b><span class="chk">${cur===k?'✓':''}</span></button>`).join('')}</div>
+  <div class="list">${FARBEN.map(([k,t,c1,c2])=>`<button class="item farb ${cur===k?'on':''}" data-a="setFarbe" data-k="${k}"><span class="sw" style="background:linear-gradient(90deg,${c1} 50%,${c2})"></span><b style="flex:1;text-align:left">${esc(t)}</b><span class="chk">${cur===k?'✓':''}</span></button>`).join('')}</div>
   <h2>Schrift in der Kopfzeile</h2>
   <button class="item ${rand()?'on':''}" data-a="toggleRand" style="width:100%;text-align:left"><span class="chk">${rand()?'✓':''}</span><span style="flex:1"><b>Schwarzer Schriftrand</b><small>macht die weiße Schrift auf hellen Farben besser lesbar</small></span></button>
+  <h2>Spielerzeile im Spielblock</h2>
+  <div class="tiles3" style="grid-template-columns:1fr 1fr">${[['farbe','In Themenfarbe'],['grau','Grau']].map(([k,t])=>`<button class="btn ${kopf()===k?'pri':''}" data-a="setKopf" data-k="${k}">${t}</button>`).join('')}</div>
   <h2>Schriftgröße im Spielblock</h2>
   <div class="tiles3">${GROESSEN.map(([k,t])=>`<button class="btn ${gr===k?'pri':''}" data-a="setGroesse" data-g="${k}">${t}</button>`).join('')}</div>
   <p class="proto">Bei vielen Spielern passt mit „Klein“ mehr in eine Zeile.</p>
@@ -533,18 +551,19 @@ const A={
   toHistory(){V={view:'history'};close()},
   toFarbe(){V={view:'farbe'};close()},
   toFarbeBlock(){V.view='farbe';V.zurueck='toBlock';close()},
-  setFarbe(e){setzeFarbe(e.dataset.k)},
-  toggleRand(){setzeRand(!rand())},
-  setGroesse(e){setzeGroesse(e.dataset.g)},
+  setFarbe(e){setzeFarbe(e.dataset.k);darstSenden()},
+  toggleRand(){setzeRand(!rand());darstSenden()},
+  setKopf(e){setzeKopf(e.dataset.k);darstSenden()},
+  setGroesse(e){setzeGroesse(e.dataset.g);darstSenden()},
   toLogin(){V={view:'login',setupNeeded:V.setupNeeded}},
   toSetup(){V={view:'setup'}},
   login(){const n=val('ln'),p=document.getElementById('lp').value;V.ln=n;V.ok='';
     if(!CLOUD){V.err='Keine Verbindung zur Datenbank. Bitte Internet prüfen.';return}
     if(!n||!p){V.err='Bitte Name und Kennwort eingeben.';return}
-    return run(async()=>{const me=await CLOUD.login(n,p);SES=me;store(KSES,me);try{D=await CLOUD.directory();store(KDIR,D)}catch(e){}V={view:'home'}})},
+    return run(async()=>{const me=profilAnmelden(await CLOUD.login(n,p));SES=me;store(KSES,me);try{D=await CLOUD.directory();store(KDIR,D)}catch(e){}V={view:'home'}})},
   setupOk(){const n=val('sn'),p=document.getElementById('sp').value,p2=document.getElementById('sp2').value;
     if(!n){V.err='Bitte Ihren Namen eingeben.';return}if(p.length<8){V.err='Das Kennwort braucht mindestens 8 Zeichen.';return}if(p!==p2){V.err='Die beiden Kennwörter stimmen nicht überein.';return}
-    return run(async()=>{const me=await CLOUD.firstAdmin(n,p);SES=me;store(KSES,me);D=await CLOUD.directory();store(KDIR,D);V={view:'groups',ok:'Willkommen! Legen Sie jetzt Ihre Gruppen an.'}})},
+    return run(async()=>{const me=profilAnmelden(await CLOUD.firstAdmin(n,p));SES=me;store(KSES,me);D=await CLOUD.directory();store(KDIR,D);V={view:'groups',ok:'Willkommen! Legen Sie jetzt Ihre Gruppen an.'}})},
   logout(){close();return run(async()=>{if(CLOUD)await CLOUD.logout();SES=null;store(KSES,null);V={view:'login'}})},
   pwOk(){const o=document.getElementById('po').value,n=document.getElementById('pn').value,n2=document.getElementById('pn2').value;
     if(n.length<8){V.err='Das neue Kennwort braucht mindestens 8 Zeichen.';return}if(n!==n2){V.err='Die beiden neuen Kennwörter stimmen nicht überein.';return}if(!CLOUD){V.err='Dafür braucht das Gerät Internet.';return}
@@ -677,7 +696,7 @@ function cloudReady(){CLOUD=window.Cloud;
   CLOUD.onAuth(async u=>{
     if(!u){if(SES){SES=null;store(KSES,null)}V={view:'login'};render();
       CLOUD.setupNeeded().then(x=>{V.setupNeeded=x;if(V.view==='login')render()}).catch(()=>{});return}
-    try{const me=await CLOUD.me();SES=me;store(KSES,me);D=await CLOUD.directory();store(KDIR,D)}
+    try{const me=profilAnmelden(await CLOUD.me());SES=me;store(KSES,me);D=await CLOUD.directory();store(KDIR,D)}
     catch(e){if(e.code==='no-profile'){await CLOUD.logout();return}}
     if(V.view==='login'||V.view==='setup')V={view:'home'};render()});
   render()}

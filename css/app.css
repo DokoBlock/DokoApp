@@ -159,7 +159,9 @@ html[data-farbe="br"]{--c1:#1f4fa0;--c2:#c8102e;--felt:#1f4fa0;--felt2:#173d7d}
 html[data-farbe="rb"]{--c1:#c8102e;--c2:#1f4fa0;--felt:#b30d29;--felt2:#8f0a20}
 html[data-farbe="oh"]{--c1:#e5791e;--c2:#7ec3ec;--felt:#b85a14;--felt2:#9a4c10}
 html[data-farbe="ho"]{--c1:#7ec3ec;--c2:#e5791e;--felt:#2a7fb8;--felt2:#1f6a9c}
-header,.login{background:linear-gradient(90deg,var(--c1),var(--c2))}
+html[data-farbe="gruen"]{--c1:#228b22;--c2:#228b22;--felt:#1e7a1e;--felt2:#175e17}
+/* Verlauf: 3/4 Themenfarbe, dann nach Silbergrau */
+header,.login{background:linear-gradient(90deg,var(--c1) 0%,var(--c1) 50%,#c0c0c0 100%)}
 .ib.add{color:var(--felt)}
 /* weiße Überschriften mit feinem schwarzem Rand, damit sie auch auf hellen Farben lesbar bleiben */
 html:not([data-rand="aus"]) header h1,html:not([data-rand="aus"]) .login h1,html:not([data-rand="aus"]) .login p{text-shadow:-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,1px 1px 0 #000,0 -1px 0 #000,0 1px 0 #000,-1px 0 0 #000,1px 0 0 #000,0 2px 6px rgba(0,0,0,.35)}
@@ -210,3 +212,8 @@ html[data-farbe="ho"] .blk tfoot td{color:#14201a}
 /* Spiel ansehen im abgeschlossenen Block */
 .ro{pointer-events:none}.ro .hint{display:none}
 .ro-hint{background:var(--paper);border-left:4px solid var(--c1,var(--felt));border-radius:6px;padding:8px 12px;margin:0 0 10px;font-size:15px}
+
+/* Spielerzeile in Themenfarbe oder grau (Menü „Darstellung“) */
+html[data-kopf="farbe"] .blk th{background:var(--c1,var(--felt))}
+html[data-kopf="farbe"] .blk th+th{background:linear-gradient(90deg,var(--paper) 7px,var(--c1,var(--felt)) 7px)}
+html[data-kopf="farbe"]:not([data-rand="aus"]) .blk th{text-shadow:-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,1px 1px 0 #000,0 -1px 0 #000,0 1px 0 #000,-1px 0 0 #000,1px 0 0 #000}
