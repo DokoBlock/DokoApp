@@ -226,7 +226,6 @@ html[data-ton="blass"]{--bw:#b6f4cb;--bwt:#14201a;--bl:#edbcc4;--blt:#14201a}
 /* Spiel-Eingabe: Punkte in der Infozeile */
 .dealer .pk{display:inline-block;padding:0 5px;border-radius:6px;background:var(--off);color:var(--ink);font-weight:600;margin:1px 0}
 .dealer .pk.p{background:var(--win)}.dealer .pk.m{background:var(--lose)}
-.dealer .ib-i{display:none}
 /* Kompakte Spiel-Eingabe für Handys (bis 600 px Breite) */
 html[data-klein="1"] .top{grid-template-columns:auto minmax(0,1fr) minmax(0,.9fr);gap:6px;margin-bottom:6px}
 html[data-klein="1"] .val{padding:2px 4px;gap:2px;border-radius:10px}
@@ -236,9 +235,6 @@ html[data-klein="1"] .seg{border-radius:10px}
 html[data-klein="1"] .seg button{min-height:42px;font-size:17px}
 html[data-klein="1"] .tg{grid-column:auto;flex-direction:column;gap:4px}
 html[data-klein="1"] .tg button{min-height:0;flex:1 1 auto;font-size:12px;line-height:1.1;padding:3px 4px;border-radius:8px}
-html[data-klein="1"] .dealer{font-size:13px;margin:0 2px 6px;display:flex;align-items:center;justify-content:space-between;gap:8px}
-html[data-klein="1"] .dealer .ib-i{display:grid;place-items:center;flex:none;width:28px;height:28px;border-radius:50%;border:1px solid var(--line);background:var(--paper);color:var(--ink);font:italic 700 15px Georgia,serif;padding:0}
-html[data-klein="1"] .hint{display:none}
 html[data-klein="1"] .chips{grid-template-columns:repeat(var(--cc,4),minmax(0,1fr));gap:5px;padding:6px;border-radius:10px}
 html[data-klein="1"] .chip{min-height:34px;font-size:14px;border-radius:17px;padding:0 3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 html[data-klein="1"] .fields{gap:5px;margin-top:6px}
@@ -249,3 +245,18 @@ html[data-klein="1"] .field .tags{gap:3px}
 html[data-klein="1"] .tag{padding:3px 6px;font-size:14px}
 html[data-klein="1"] .sep{margin:3px 2px 1px}
 html[data-klein="1"] .foot{padding-top:7px;padding-bottom:max(7px,env(safe-area-inset-bottom,0px))}
+.pos-x{width:44px;height:44px;flex:none}
+
+/* Spiel-Eingabe: Infozeile mit i-Knopf (überall) */
+.dealer{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.dealer .ib-i{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:var(--paper);color:var(--ink);font:italic 700 16px Georgia,serif;padding:0}
+html[data-klein="1"] .dealer{font-size:13px;margin:0 2px 6px}
+html[data-klein="1"] .dealer .ib-i{width:28px;height:28px;font-size:15px}
+/* Zielfelder hellgrau, auch im dunklen Modus gut vom Hintergrund abgesetzt */
+.field{background:#d6d9d7;color:#14201a}
+.field:not(.big){border-color:#9aa29d}
+.field .lb{color:#3a433e}
+.field .tag{background:#fff;color:#14201a;border:1.5px solid transparent}
+/* Partei auf einen Blick: Gewinner grün, Verlierer rot – in allen Feldern */
+.field .tag.tw{background:#b6f4cb;border-color:#2f8a4a}
+.field .tag.tl{background:#edbcc4;border-color:var(--red)}

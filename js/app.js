@@ -1,5 +1,5 @@
 /* Doppelkopf Block – App (Stand: aus dem Prototyp übernommen, ohne Datenbank) */
-const APP_VERSION='1.22',APP_DATE='15.12.2026';   // bei jeder neuen Version anpassen (und VERSION in sw.js)
+const APP_VERSION='1.23',APP_DATE='15.12.2026';   // bei jeder neuen Version anpassen (und VERSION in sw.js)
 /* Farbschema (pro Gerät): Schlüssel, Name, Verlauf links, Verlauf rechts */
 const FARBEN=[['br','Blau','#1f4fa0','#c0c0c0'],['ho','Hellblau','#7ec3ec','#c0c0c0'],['oh','Orange','#e5791e','#c0c0c0'],['rb','Rot','#c8102e','#c0c0c0'],['gruen','Grün','#228b22','#c0c0c0']];
 function farbe(){let k='br';try{k=localStorage.getItem('doko-farbe')||'br'}catch(e){}return FARBEN.some(f=>f[0]===k)?k:'br'}
@@ -168,7 +168,7 @@ function pick(){
   <div class="seat">${pool.filter(n=>!order.includes(n)).map(n=>`<button class="item" data-a="seatOn" data-n="${esc(n)}"><span class="chk"></span><b>${esc(n)}</b></button>`).join('')||'<div class="proto">Alle sitzen am Tisch.</div>'}</div>
   <div class="row" style="margin-top:8px"><input id="guest" class="inp" style="flex:1" placeholder="Gast hinzufügen" autocomplete="off"><button class="btn" data-a="guest">+ Gast</button></div>
   <h2>Sitzreihenfolge</h2>
-  <div class="seat">${order.map((n,i)=>{const fx=P.fixed.includes(n);return `<div class="item on"><span class="chk">✓</span><b style="flex:1">${i+1}. ${esc(n)}${fx?' <small>(sitzt schon)</small>':''}</b><div class="pos"><button data-a="mv" data-n="${esc(n)}" data-d="-1" aria-label="nach vorn">↑</button><button data-a="mv" data-n="${esc(n)}" data-d="1" aria-label="nach hinten">↓</button>${fx?'':`<button data-a="seatOff" data-n="${esc(n)}" aria-label="entfernen">✕</button>`}</div></div>`}).join('')||'<div class="empty">Spieler oben antippen.</div>'}</div>
+  <div class="seat">${order.map((n,i)=>{const fx=P.fixed.includes(n);return `<div class="item on"><span class="chk">✓</span><b style="flex:1">${i+1}. ${esc(n)}${fx?' <small>(sitzt schon)</small>':''}</b><div class="pos">${i>0?`<button data-a="mv" data-n="${esc(n)}" data-d="-1" aria-label="nach vorn">↑</button>`:'<span class="pos-x"></span>'}${i<order.length-1?`<button data-a="mv" data-n="${esc(n)}" data-d="1" aria-label="nach hinten">↓</button>`:'<span class="pos-x"></span>'}${fx?'':`<button data-a="seatOff" data-n="${esc(n)}" aria-label="entfernen">✕</button>`}</div></div>`}).join('')||'<div class="empty">Spieler oben antippen.</div>'}</div>
   <div class="foot"><button class="btn" data-a="${P.add?'toBlock':'home'}">Abbrechen</button><button class="btn pri" data-a="pickOk" ${!P.add&&order.length<4?'disabled':''}>OK</button></div>`;
 }
 
@@ -198,7 +198,7 @@ function editor(){
   const six=tsz(b)===6;
   const keys=Object.keys(g.failed?FX:F).filter(k=>!(six&&(k==='armut'||k==='reicher'||k==='armutAbg'||k==='armutNA')));
   const lab=k=>k==='braut'?(six?'Bräute (max. 2)':'Braut'):(g.failed?FX:F)[k];
-  const fld=k=>`<div class="field ${k==='win'||k==='lose'?'big '+k:''} ${locked(k,g.fields)?'lock':''}" data-f="${k}" role="button" tabindex="0"><span class="lb">${lab(k)}${lim(k)===1&&k!=='braut'?' · 1':(k==='fuchs'||k==='fuchsX')?' · max. '+lim(k):''}${locked(k,g.fields)?` <i>(${why(k,g.fields)})</i>`:''}</span><span class="tags">${g.fields[k].map(x=>`<button class="tag" data-a="untag" data-f="${k}" data-n="${esc(x)}" aria-label="${esc(x)} entfernen">${esc(x)}</button>`).join('')}</span></div>`;
+  const fld=k=>`<div class="field ${k==='win'||k==='lose'?'big '+k:''} ${locked(k,g.fields)?'lock':''}" data-f="${k}" role="button" tabindex="0"><span class="lb">${lab(k)}${lim(k)===1&&k!=='braut'?' · 1':(k==='fuchs'||k==='fuchsX')?' · max. '+lim(k):''}${locked(k,g.fields)?` <i>(${why(k,g.fields)})</i>`:''}</span><span class="tags">${g.fields[k].map(x=>`<button class="tag${g.failed?'':g.fields.win.includes(x)?' tw':g.fields.lose.includes(x)?' tl':''}" data-a="untag" data-f="${k}" data-n="${esc(x)}" aria-label="${esc(x)} entfernen">${esc(x)}</button>`).join('')}</span></div>`;
   const p=pts(g);
   return `${ro?'<p class="ro-hint">Der Block ist abgeschlossen. Sie können das Spiel ansehen, aber nicht ändern.</p>':''}<div class="${ro?'ro':''}"><div class="top">
    <div class="val"><button data-a="val" data-d="-1" aria-label="weniger">−</button><span class="num" aria-live="polite">${g.value}</span><button data-a="val" data-d="1" aria-label="mehr">+</button></div>
@@ -207,7 +207,6 @@ function editor(){
   </div>
   <div class="dealer"><span>${geberOn(b)?`Geber: <b>${esc(dealer)}</b>${active.length<b.players.length?' (setzt aus)':''} · `:''}${!g.failed&&Object.keys(p).length&&g.value?b.players.filter(x=>x in p).map(x=>`<span class="pk ${p[x]>0?'p':p[x]<0?'m':''}">${esc(x)} ${p[x]>0?'+':''}${p[x]}</span>`).join(' '):`Spielwert ${g.value}${g.bock?' (Bock, schon verdoppelt)':''} · ${g.reWon?'Re':'Kontra'} gewinnt`}</span><button class="ib-i" data-a="editInfo" aria-label="Hinweise zur Eingabe">i</button></div>
   <div class="chips" style="--cc:${b.players.length<=5?b.players.length:b.players.length===6?3:4}">${b.players.map(x=>`<span class="chip ${V.sel===x?'sel':''} ${active.includes(x)?'':'out'}" data-p="${esc(x)}" tabindex="0" role="button">${esc(x)}</span>`).join('')}</div>
-  <p class="hint">Namen auf ein Feld ziehen – oder Namen antippen, dann Feld antippen. Namen im Feld antippen entfernt ihn. Felder mit „· 1“ oder „max.“ sind begrenzt: ein neuer Name ersetzt den ältesten.${six?' Bei 6 Spielern gibt es keine Armut.':''}</p>
   <div class="fields">${keys.map(k=>(k==='karl'?'<div class="sep" aria-hidden="true"></div>':'')+fld(k)).join('')}</div>
   </div>${V.err?`<p class="err">${esc(V.err)}</p>`:''}
   <div class="foot">${ro?'<button class="btn pri" data-a="toBlock">Zurück zum Block</button>':V.gi>0?`<button class="btn" data-a="moveUp" aria-label="Eine Position nach vorn, wird Spiel ${V.gi}">↑ Nach vorn</button>`:''}${V.gi!=null&&!ro?'<button class="btn" data-a="delGame">Löschen</button>':''}${ro?'':'<button class="btn" data-a="toBlock">Abbrechen</button><button class="btn pri" data-a="saveGame">Speichern</button>'}</div>`;
@@ -370,6 +369,7 @@ function keepUF(){const g=id=>{const e=document.getElementById(id);return e?e.va
 
 /* ---------- Versionshistorie (neueste zuerst) ---------- */
 const HISTORY=[
+ ['1.23','15.12.2026','Spiel-Eingabe besser lesbar',['Zielfelder hellgrau, auch in der dunklen Darstellung gut vom Hintergrund abgesetzt.','Eingetragene Spieler in allen Feldern in der Farbe ihrer Partei (Gewinner grün, Verlierer rot).','Hinweise zur Eingabe über den i-Knopf jetzt auf allen Bildschirmen; der Text unter den Spielern entfällt.','Sitzreihenfolge: beim ersten Spieler kein Pfeil nach vorn, beim letzten kein Pfeil nach hinten.']],
  ['1.22','15.12.2026','Spiel-Eingabe für Handys, Sortierung',['Auf Handys (bis 600 px Breite) kompakte Spiel-Eingabe: Bockspiel und „nicht zustande“ neben Re/Kontra, Spieler in höchstens zwei Reihen, niedrigere Felder; Hinweise über den i-Knopf.','Die Infozeile zeigt die Punkte jedes Spielers, sobald Spielwert, Gewinner und Verlierer eingetragen sind; die Zeile unter den Feldern entfällt.','„Spiel kam nicht zustande“ setzt Spielwert, Bockspiel und alle Felder zurück.','Gesamtzeile im Spielblock erst ab dem ersten Spiel.','Blocklisten (Gerät und Datenbank): neueste Blöcke oben, nach dem Datum des Blocks.']],
  ['1.21','15.12.2026','Gewinner/Verlierer-Farben wählbar',['Im Menü „Darstellung“: Grün und Rot im Spielblock kräftig (wie bisher), mittel oder blass. Die Wahl wird mit dem Namen gespeichert.']],
  ['1.20','15.12.2026','Zwischenstand: neues Erscheinungsbild',['Farbschemata Blau, Hellblau, Orange, Rot und Grün (Forest Green); Verlauf zu 3/4 in der Themenfarbe, dann nach Silbergrau.','Spielerzeile im Spielblock wahlweise in der Themenfarbe oder grau (Menü „Darstellung“).','Die Darstellung wird mit dem Namen gespeichert und gilt auf jedem Gerät, auf dem man angemeldet ist.','Weitere Filter: Braut, Reicher, Karlchen verhindert, Fuchs verloren; „Karlchen“ und „Fuchs gefangen“ zählen nur noch das Erreichte.']],
