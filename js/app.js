@@ -1,5 +1,5 @@
 /* Doppelkopf Block – App (Stand: aus dem Prototyp übernommen, ohne Datenbank) */
-const APP_VERSION='v20',APP_DATE='15.12.2026';   // bei jeder neuen Version anpassen (und VERSION in sw.js)
+const APP_VERSION='v21',APP_DATE='15.12.2026';   // bei jeder neuen Version anpassen (und VERSION in sw.js)
 /* Farbschema (pro Gerät): Schlüssel, Name, Verlauf links, Verlauf rechts */
 const FARBEN=[['br','Blau / Rot','#1f4fa0','#c8102e'],['rb','Rot / Blau','#c8102e','#1f4fa0'],['oh','Orange / Hellblau','#e5791e','#7ec3ec'],['ho','Hellblau / Orange','#7ec3ec','#e5791e'],['gruen','Grün','#0e4a36','#0e4a36']];
 function farbe(){let k='br';try{k=localStorage.getItem('doko-farbe')||'br'}catch(e){}return FARBEN.some(f=>f[0]===k)?k:'br'}
@@ -104,6 +104,12 @@ function match(g,f){const x=g.fields;switch(f){
   case 'solo':return isSolo(g);case 'dk':return x.dk.length>0;case 'fuchs':return x.fuchs.length+x.fuchsX.length>0;
   case 'zwei':return g.value>=10;case 'bock':return g.bock;case 'ansage':return x.ansRe.length+x.ansKo.length>0;}return false}
 
+function wer(g,f){const x=g.fields;if(!match(g,f))return [];switch(f){
+  case 'ansage':return [...x.ansRe,...x.ansKo];case 'armut':return x.armut;case 'hochzeit':return x.hochzeit;
+  case 'dk':return x.dk;case 'fuchs':return x.fuchs;case 'karl':return x.karl;case 'schwein':return x.schwein;
+  case 'solo':return x.win.length===1?x.win:x.lose;
+  case 'kontra':case 'bock':case 'zwei':return x.win;}return []}
+
 /* ---------- Kopfzeile ---------- */
 function head(t,left,right){document.getElementById('hd').innerHTML=(left||'')+'<h1>'+esc(t)+'</h1>'+(right||'')}
 const bBack=a=>`<button class="ib" data-a="${a}" aria-label="Zurück">${ic.back}</button>`;
@@ -146,24 +152,25 @@ function pick(){
 
 /* ---------- Block ---------- */
 function block(){
-  const b=blk();const f=V.filter||'';
+  const b=blk();const da=Object.keys(FILTERS).filter(k=>k&&b.games.some(g=>match(g,k)));
+  if(V.filter&&!da.includes(V.filter))V.filter='';const f=V.filter||'';const cnt={};b.players.forEach(n=>cnt[n]=0);let cntG=0;
   head(title(b),`<button class="ib" data-a="menuBlock" aria-label="Menü">${ic.menu}</button>`,b.closed?`<button class="ib add" data-a="toggleClose" aria-label="Block ist abgeschlossen">${ic.lock}</button>`:`<button class="ib add" data-a="newGame" aria-label="Neues Spiel">${ic.plus}</button>`);
   const run={};b.players.forEach(n=>run[n]=0);
   const rows=b.games.map((g,i)=>{const p=pts(g);for(const n in p)run[n]+=p[n];
     const cause=g.failed?(g.cause||Object.keys(FX).flatMap(k=>g.fields[k])[0]):null;
-    return `<tr class="${g.failed?'x':''}" data-a="editGame" data-i="${i}">${b.players.map(n=>{let c=g.failed?(n===cause?'c':'o'):g.fields.win.includes(n)?'w':g.fields.lose.includes(n)?'l':'o';return `<td class="${c}">${run[n]}</td>`}).join('')}<td class="n"><span class="nb ${f&&match(g,f)?'h':''} ${g.bock?'b':''}">${i+1}</span></td></tr>`}).join('');
-  return `<div class="bar"><label for="flt">Hervorheben</label><select id="flt" class="sel" data-ch="flt">${Object.entries(FILTERS).map(([k,v])=>`<option value="${k}" ${k===f?'selected':''}>${v}</option>`).join('')}</select></div>
-  ${b.comment?`<div class="cmt">${esc(b.comment)}</div>`:''}
+    const hit=f&&match(g,f),w=hit?wer(g,f):[];if(hit){cntG++;w.forEach(n=>{if(n in cnt)cnt[n]++})}
+    return `<tr class="${g.failed?'x':''}" data-a="editGame" data-i="${i}">${b.players.map(n=>{let c=g.failed?(n===cause?'c':'o'):g.fields.win.includes(n)?'w':g.fields.lose.includes(n)?'l':'o';return `<td class="${c}${w.includes(n)?' fh':''}">${run[n]}</td>`}).join('')}<td class="n"><span class="nb${hit?' fh':''}">${i+1}</span></td></tr>`}).join('');
+  return `${b.comment?`<div class="cmt">${esc(b.comment)}</div>`:''}
   <div class="tw stick"><table class="blk"><thead><tr>${b.players.map((n,i)=>`<th class="${!b.closed&&geberOn(b)&&i===dealerAt(b,b.games.length)?'dl':''}" ${!b.closed&&geberOn(b)?`data-a="setDealer" data-n="${esc(n)}" role="button" tabindex="0" style="cursor:pointer"`:''}>${esc(n)}</th>`).join('')}<th>#</th></tr></thead><tbody>${rows}</tbody>
-  <tfoot><tr>${b.players.map(n=>`<td>${run[n]}${showEuro(b)?`<small>${euro(run[n])} €</small>`:''}</td>`).join('')}<td></td></tr></tfoot></table>
+  <tfoot><tr>${b.players.map(n=>`<td>${run[n]}${showEuro(b)?`<small>${euro(run[n])} €</small>`:''}</td>`).join('')}<td></td></tr>${f?`<tr class="fz">${b.players.map(n=>`<td>${cnt[n]}</td>`).join('')}<td class="n">${cntG}</td></tr>`:''}</tfoot></table>
   ${b.games.length?'':'<div class="empty">Noch kein Spiel. Mit + geht es los.</div>'}</div>
-  <p class="proto">Zeile antippen = Spiel bearbeiten. Roter Ring an der Nummer = Bockspiel. Dunkelgrau = hat nicht mitgespielt, hellgrau = Verursacher. ${geberOn(b)?'Gelber Name = gibt als Nächstes, Namen antippen = Geber neu setzen.':'Geber-Markierung ist aus (Menü).'}</p>`;
+  <div class="bar fb">${da.length?`<select id="flt" class="sel" data-ch="flt" aria-label="Filter">${[['',f?'– kein Filter –':'Filter …'],...da.map(k=>[k,FILTERS[k]])].map(([k,v])=>`<option value="${k}" ${k===f?'selected':''}>${v}</option>`).join('')}</select>`:'<span></span>'}<button class="ib info" data-a="blockInfo" aria-label="Hinweise zum Spielzettel">i</button></div>`;
 }
 
 /* ---------- Spiel-Eingabe ---------- */
 function editor(){
   const b=blk();const g=V.g;const n=V.gi==null?b.games.length+1:V.gi+1;
-  head('Spiel '+n,bBack('toBlock'));
+  const ro=!!b.closed;head('Spiel '+n+(ro?' (nur Ansicht)':''),bBack('toBlock'));
   const dealer=b.players[dealerAt(b,n-1)];
   const active=geberOn(b)&&(b.players.length===5||b.players.length===7)?b.players.filter(x=>x!==dealer):b.players;
   const six=tsz(b)===6;
@@ -171,7 +178,7 @@ function editor(){
   const lab=k=>k==='braut'?(six?'Bräute (max. 2)':'Braut'):(g.failed?FX:F)[k];
   const fld=k=>`<div class="field ${k==='win'||k==='lose'?'big '+k:''} ${locked(k,g.fields)?'lock':''}" data-f="${k}" role="button" tabindex="0"><span class="lb">${lab(k)}${lim(k)===1&&k!=='braut'?' · 1':(k==='fuchs'||k==='fuchsX')?' · max. '+lim(k):''}${locked(k,g.fields)?` <i>(${why(k,g.fields)})</i>`:''}</span><span class="tags">${g.fields[k].map(x=>`<button class="tag" data-a="untag" data-f="${k}" data-n="${esc(x)}" aria-label="${esc(x)} entfernen">${esc(x)}</button>`).join('')}</span></div>`;
   const p=pts(g);
-  return `<div class="top">
+  return `${ro?'<p class="ro-hint">Der Block ist abgeschlossen. Sie können das Spiel ansehen, aber nicht ändern.</p>':''}<div class="${ro?'ro':''}"><div class="top">
    <div class="val"><button data-a="val" data-d="-1" aria-label="weniger">−</button><span class="num" aria-live="polite">${g.value}</span><button data-a="val" data-d="1" aria-label="mehr">+</button></div>
    <div class="seg"><button class="${g.reWon?'on':''}" data-a="re" data-v="1">Re</button><button class="${g.reWon?'':'on'}" data-a="re" data-v="0">Kontra</button></div>
    <div class="tg"><button class="${g.bock?'on':''}" data-a="bock">Bockspiel</button><button class="${g.failed?'on':''}" data-a="failed">Spiel kam nicht zustande</button></div>
@@ -181,8 +188,8 @@ function editor(){
   <p class="hint">Namen auf ein Feld ziehen – oder Namen antippen, dann Feld antippen. Namen im Feld antippen entfernt ihn. Felder mit „· 1“ oder „max.“ sind begrenzt: ein neuer Name ersetzt den ältesten.${six?' Bei 6 Spielern gibt es keine Armut.':''}</p>
   <div class="fields">${keys.map(k=>(k==='karl'?'<div class="sep" aria-hidden="true"></div>':'')+fld(k)).join('')}</div>
   ${g.failed?'':`<div class="prev">${Object.keys(p).length?b.players.filter(x=>x in p).map(x=>`<span class="${p[x]>0?'p':p[x]<0?'m':''}">${esc(x)} ${p[x]>0?'+':''}${p[x]}</span>`).join(''):'<span>Punkte erscheinen, sobald Gewinner und Verlierer feststehen.</span>'}</div>`}
-  ${V.err?`<p class="err">${esc(V.err)}</p>`:''}
-  <div class="foot">${V.gi>0?`<button class="btn" data-a="moveUp" aria-label="Eine Position nach vorn, wird Spiel ${V.gi}">↑ Nach vorn</button>`:''}${V.gi!=null?'<button class="btn" data-a="delGame">Löschen</button>':''}<button class="btn" data-a="toBlock">Abbrechen</button><button class="btn pri" data-a="saveGame">Speichern</button></div>`;
+  </div>${V.err?`<p class="err">${esc(V.err)}</p>`:''}
+  <div class="foot">${ro?'<button class="btn pri" data-a="toBlock">Zurück zum Block</button>':V.gi>0?`<button class="btn" data-a="moveUp" aria-label="Eine Position nach vorn, wird Spiel ${V.gi}">↑ Nach vorn</button>`:''}${V.gi!=null&&!ro?'<button class="btn" data-a="delGame">Löschen</button>':''}${ro?'':'<button class="btn" data-a="toBlock">Abbrechen</button><button class="btn pri" data-a="saveGame">Speichern</button>'}</div>`;
 }
 
 /* ---------- Statistik ---------- */
@@ -342,6 +349,7 @@ function keepUF(){const g=id=>{const e=document.getElementById(id);return e?e.va
 
 /* ---------- Versionshistorie (neueste zuerst) ---------- */
 const HISTORY=[
+ ['v21','15.12.2026','Spielzettel überarbeitet',['Filter unter dem Block; zur Auswahl stehen nur Filter, die im Block vorkommen.','Passende Spiele und betroffene Spieler gelb umrandet, dazu eine Zeile, die pro Spieler und gesamt zusammenzählt.','Info-Knopf (i) mit den wichtigsten Hinweisen statt Text unter dem Block; Bockspiele ohne eigenen Ring (dafür Filter „Bockspiele“).','Gesamtzeile in der Farbe des Farbschemas; kräftigeres Grün/Rot für Gewinner/Verlierer, neue Grautöne (Verursacher dunkelgrau).','Im abgeschlossenen Block lassen sich Spiele ansehen, aber nicht ändern.']],
  ['v20','15.12.2026','Neues Logo und Farbschemata',['Neues Logo: Foto der Herz-Zehn und Kreuz-Dame als rundes Medaillon rechts im Kopfbereich.','Menü „Darstellung“ (im Hauptmenü und im Menü des Spielblocks): Farbschema (Blau/Rot, Rot/Blau, Orange/Hellblau, Hellblau/Orange, Grün) und Schriftgröße im Spielblock (klein, mittel, groß) – pro Gerät wählbar.','Weiße Überschriften wahlweise mit feinem schwarzem Rand (Menü „Darstellung“).']],
  ['v19','14.12.2026','Versionshistorie',['Neuer Menüpunkt „Versionshistorie“: zeigt, wann was dazugekommen ist.']],
  ['v18','14.12.2026','Sortierung bei mehreren Blöcken',['Statistik, Bilanz und Chart über mehrere Blöcke: Spieler alphabetisch, Gäste (G) danach.']],
@@ -481,13 +489,13 @@ const A={
   delBlock(e){const b=S.blocks.find(x=>x.id===e.dataset.id);sheet(`<h2>Block löschen?</h2><p>${esc(title(b))} mit ${b.games.length} Spielen wird von diesem Gerät entfernt.</p><div class="row"><button class="btn" data-a="closeDlg">Abbrechen</button><button class="btn red" data-a="delBlockOk" data-id="${b.id}">Löschen</button></div>`);return 'keep'},
   delBlockOk(e){S.blocks=S.blocks.filter(x=>x.id!==e.dataset.id);save();close()},
   newGame(){openGame(null)},
-  editGame(e){if(blk().closed){V.err='';sheet('<h2>Block ist abgeschlossen</h2><p>Zum Bearbeiten erst im Menü aufschließen.</p><button class="btn" data-a="closeDlg">OK</button>');return 'keep'}openGame(+e.dataset.i)},
+  editGame(e){openGame(+e.dataset.i)},
   val(e){V.g.value+= +e.dataset.d},
   re(e){V.g.reWon=e.dataset.v==='1'},
   bock(){V.g.bock=!V.g.bock},
   failed(){V.g.failed=!V.g.failed;V.err=''},
   untag(e){const k=e.dataset.f,f=V.g.fields;f[k]=f[k].filter(x=>x!==e.dataset.n);for(const d in NEED)if(locked(d,f))f[d]=[]},
-  saveGame(){const g=V.g,b=blk();
+  saveGame(){const g=V.g,b=blk();if(b.closed)return;
     if(g.failed){if(!Object.keys(FX).some(k=>g.fields[k].length)){V.err='Bitte den Verursacher in ein Feld legen.';return}g.value=0}
     else{if(!g.fields.win.length||!g.fields.lose.length){V.err='Gewinner und Verlierer fehlen noch.';return}
       if(g.bock&&Math.abs(g.value)%2){V.err='Ein Bockspiel braucht einen geraden Spielwert.';return}
@@ -502,7 +510,7 @@ const A={
   setDealer(e){const b=blk(),n=e.dataset.n,nr=b.games.length+1;
     sheet(`<h2>Geber festlegen</h2><p>Soll <b>${esc(n)}</b> jetzt als Geber markiert werden? Er gibt Spiel ${nr}, danach wandert die Markierung wie gewohnt weiter.</p><div class="row"><button class="btn" data-a="closeDlg">Abbrechen</button><button class="btn pri" data-a="setDealerOk" data-n="${esc(n)}">Ja, als Geber markieren</button></div>`);return 'keep'},
   setDealerOk(e){const b=blk();b.geber=b.geber||{};b.geber[b.games.length]=e.dataset.n;save();close()},
-  moveUp(){const b=blk(),i=V.gi;if(!(i>0))return;[b.games[i-1],b.games[i]]=[b.games[i],b.games[i-1]];save();V.gi=i-1;V.err=''},
+  moveUp(){const b=blk(),i=V.gi;if(!(i>0)||b.closed)return;[b.games[i-1],b.games[i]]=[b.games[i],b.games[i-1]];save();V.gi=i-1;V.err=''},
   toGroups(){V={view:'groups'};close();if(CLOUD)return run(refresh)},
   toUsers(){V={view:'users',uf:UF0()};close();if(CLOUD)return run(refresh)},
   toLocal(){V={view:'local',q:''}},
@@ -572,8 +580,15 @@ const A={
     <p><b>2.</b> Danach hier auf „Weiter“ tippen. ${esc(u.name)} wird mit denselben Gruppen neu angelegt, Sie vergeben nur ein neues Kennwort. Seine Spiele bleiben erhalten.</p>
     <div class="row"><button class="btn" data-a="closeDlg">Abbrechen</button><button class="btn pri" data-a="resetPwOk">Weiter</button></div>`);return 'keep'},
   resetPwOk(){const u=V.uf;close();return run(async()=>{await CLOUD.deleteUser(u.edit);await refresh();V.uf={name:u.name,groups:u.groups,edit:null,admin:u.admin,pw:'',pw2:''}},'Jetzt ein neues Kennwort für '+u.name+' eingeben und „Nutzer anlegen“ tippen.')},
-  delGame(){sheet(`<h2>Spiel ${V.gi+1} löschen?</h2><div class="row"><button class="btn" data-a="closeDlg">Abbrechen</button><button class="btn red" data-a="delGameOk">Löschen</button></div>`);return 'keep'},
+  delGame(){if(blk().closed)return;sheet(`<h2>Spiel ${V.gi+1} löschen?</h2><div class="row"><button class="btn" data-a="closeDlg">Abbrechen</button><button class="btn red" data-a="delGameOk">Löschen</button></div>`);return 'keep'},
   delGameOk(){blk().games.splice(V.gi,1);save();close();V.view='block'},
+  blockInfo(){const b=blk();sheet(`<h2>Hinweise zum Spielzettel</h2><ul class="tips">
+    <li><b>Neues Spiel eintragen:</b> + oben rechts</li>
+    <li><b>Spiel bearbeiten:</b> Zeile antippen. Bei abgeschlossenem Block nur ansehen.</li>
+    ${geberOn(b)?'<li><b>Geber neu setzen:</b> Namen in der Kopfzeile antippen. Gelber Name = gibt als Nächstes.</li>':''}
+    <li><b>Filter:</b> unter dem Block. Gelb umrandet sind die passenden Spiele (Nummer) und die Spieler, die es betrifft. Die Zeile ganz unten zählt zusammen.</li>
+    <li><b>Spiel kam nicht zustande:</b> Zeile durchgestrichen, dunkelgrau = Verursacher, hellgrau = die anderen. Hellgrau heißt auch: hat nicht mitgespielt.</li>
+  </ul><button class="btn pri" data-a="closeDlg" style="width:100%">OK</button>`);return 'keep'},
   menuBlock(){const b=blk();sheet(`<h2>${esc(title(b))}</h2><div class="menu">
     <button data-a="toBlock">Spielzettel</button><button data-a="toStats">Statistik</button><button data-a="toBilanz">Bilanz</button><button data-a="toChart">Chart</button><hr>
     <button data-a="comment">Kommentar</button><button data-a="addPlayer" ${b.closed?'disabled':''}>Spieler & Sitzplätze</button><button data-a="toggleClose">${b.closed?'Block aufschließen':'Block abschließen'}</button><hr>
