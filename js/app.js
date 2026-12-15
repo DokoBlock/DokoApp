@@ -1,5 +1,5 @@
 /* Doppelkopf Block – App (Stand: aus dem Prototyp übernommen, ohne Datenbank) */
-const APP_VERSION='1.21',APP_DATE='15.12.2026';   // bei jeder neuen Version anpassen (und VERSION in sw.js)
+const APP_VERSION='1.22',APP_DATE='15.12.2026';   // bei jeder neuen Version anpassen (und VERSION in sw.js)
 /* Farbschema (pro Gerät): Schlüssel, Name, Verlauf links, Verlauf rechts */
 const FARBEN=[['br','Blau','#1f4fa0','#c0c0c0'],['ho','Hellblau','#7ec3ec','#c0c0c0'],['oh','Orange','#e5791e','#c0c0c0'],['rb','Rot','#c8102e','#c0c0c0'],['gruen','Grün','#228b22','#c0c0c0']];
 function farbe(){let k='br';try{k=localStorage.getItem('doko-farbe')||'br'}catch(e){}return FARBEN.some(f=>f[0]===k)?k:'br'}
@@ -16,6 +16,8 @@ const GROESSEN=[['klein','Klein'],['mittel','Mittel'],['gross','Groß']];
 function groesse(){let g='mittel';try{g=localStorage.getItem('doko-schrift')||'mittel'}catch(e){}return GROESSEN.some(x=>x[0]===g)?g:'mittel'}
 function setzeGroesse(g){document.documentElement.dataset.schrift=g;try{localStorage.setItem('doko-schrift',g)}catch(e){}}
 setzeFarbe(farbe());setzeRand(rand());setzeKopf(kopf());setzeTon(ton());
+/* Kleine Bildschirme (Handys bis 600 px Breite): kompakte Spiel-Eingabe */
+{const mq=matchMedia('(max-width:600px)');const k=()=>{document.documentElement.dataset.klein=mq.matches?'1':'0'};k();mq.addEventListener('change',k)}
 setzeGroesse(groesse());
 function sbw(){document.documentElement.style.setProperty('--sbw',Math.max(0,innerWidth-document.documentElement.clientWidth)+'px')}
 addEventListener('resize',sbw);new ResizeObserver(sbw).observe(document.body);
@@ -80,6 +82,8 @@ const title=b=>b.group+' '+b.date+(b.suffix?' '+b.suffix:'');
 const str=v=>v==null?'':String(v);
 const arr=v=>(Array.isArray(v)?v.flat(Infinity):(v?[v]:[])).filter(Boolean).map(String);
 const one=a=>a&&a.length?a[0]:'';
+/* Neueste Blöcke zuerst: nach dem Datum des Blocks (dann T1/T2, dann Uhrzeit) absteigend */
+const neuZuerst=(list,dt,sf,iso)=>[...list].sort((a,b)=>(dt(b)+'|'+(sf(b)||'')+'|'+(iso(b)||'')).localeCompare(dt(a)+'|'+(sf(a)||'')+'|'+(iso(a)||'')));
 function localDate(iso){const d=new Date(iso);return isNaN(d)?today():d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function fromOld(o){
   return {id:uid(),oldId:o._id||'',datum:o.datum||'',group:str(o.team),date:localDate(o.datum),suffix:str(o.suffix),players:(Array.isArray(o.spieler)?o.spieler:[]).map(String),comment:str(o.comment),closed:!!o.locked,geber:o.geber||undefined,
@@ -147,7 +151,7 @@ function multiV(){const bs=S.blocks.filter(b=>V.ids.includes(b.id)),nm={mstats:'
   if(!bs.length)return '<div class="empty">Keine Blöcke ausgewählt.</div>';
   return V.view==='mstats'?statsOf(bs,'Auswahl'):V.view==='mbilanz'?bilanzOf(bs):mchart(bs)}
 function localV(){head('Spielblock öffnen',bBack('home'));
-  const bl=[...S.blocks].sort((a,b)=>(b.date+(b.suffix||'')).localeCompare(a.date+(a.suffix||'')));
+  const bl=neuZuerst(S.blocks,b=>b.date||localDate(b.datum),b=>b.suffix,b=>b.datum);
   return `${bl.length?`<input id="dq" class="inp" placeholder="Suchen, z. B. Backstubb 2025" autocomplete="off" value="${esc(V.q||'')}" style="margin-bottom:8px">
   <div class="tiles3"><button class="btn" data-a="multi" data-v="mstats">Statistik</button><button class="btn" data-a="multi" data-v="mbilanz">Bilanz</button><button class="btn" data-a="multi" data-v="mchart">Chart</button></div>
   <p class="proto" id="dqn"></p><p class="proto">Einen Block antippen öffnet ihn. Statistik, Bilanz und Chart werten alle Blöcke aus, die gerade angezeigt werden.</p>`:''}${msgs()}
@@ -180,7 +184,7 @@ function block(){
     return `<tr class="${g.failed?'x':''}" data-a="editGame" data-i="${i}">${b.players.map(n=>{let c=g.failed?(n===cause?'c':'o'):g.fields.win.includes(n)?'w':g.fields.lose.includes(n)?'l':'o';return `<td class="${c}${w.includes(n)?' fh':''}">${run[n]}</td>`}).join('')}<td class="n"><span class="nb${hit?' fh':''}">${i+1}</span></td></tr>`}).join('');
   return `${b.comment?`<div class="cmt">${esc(b.comment)}</div>`:''}
   <div class="tw stick"><table class="blk"><thead><tr>${b.players.map((n,i)=>`<th class="${!b.closed&&geberOn(b)&&i===dealerAt(b,b.games.length)?'dl':''}" ${!b.closed&&geberOn(b)?`data-a="setDealer" data-n="${esc(n)}" role="button" tabindex="0" style="cursor:pointer"`:''}>${esc(n)}</th>`).join('')}<th>#</th></tr></thead><tbody>${rows}</tbody>
-  <tfoot><tr>${b.players.map(n=>`<td>${run[n]}${showEuro(b)?`<small>${euro(run[n])} €</small>`:''}</td>`).join('')}<td></td></tr>${f?`<tr class="fz">${b.players.map(n=>`<td>${cnt[n]}</td>`).join('')}<td class="n">${cntG}</td></tr>`:''}</tfoot></table>
+  ${b.games.length?`<tfoot><tr>${b.players.map(n=>`<td>${run[n]}${showEuro(b)?`<small>${euro(run[n])} €</small>`:''}</td>`).join('')}<td></td></tr>${f?`<tr class="fz">${b.players.map(n=>`<td>${cnt[n]}</td>`).join('')}<td class="n">${cntG}</td></tr>`:''}</tfoot>`:''}</table>
   ${b.games.length?'':'<div class="empty">Noch kein Spiel. Mit + geht es los.</div>'}</div>
   <div class="bar fb">${da.length?`<select id="flt" class="sel" data-ch="flt" aria-label="Filter">${[['',f?'– kein Filter –':'Filter …'],...da.map(k=>[k,FILTERS[k]])].map(([k,v])=>`<option value="${k}" ${k===f?'selected':''}>${v}</option>`).join('')}</select>`:'<span></span>'}<button class="ib info" data-a="blockInfo" aria-label="Hinweise zum Spielzettel">i</button></div>`;
 }
@@ -201,11 +205,10 @@ function editor(){
    <div class="seg"><button class="${g.reWon?'on':''}" data-a="re" data-v="1">Re</button><button class="${g.reWon?'':'on'}" data-a="re" data-v="0">Kontra</button></div>
    <div class="tg"><button class="${g.bock?'on':''}" data-a="bock">Bockspiel</button><button class="${g.failed?'on':''}" data-a="failed">Spiel kam nicht zustande</button></div>
   </div>
-  <div class="dealer">${geberOn(b)?`Geber: <b>${esc(dealer)}</b>${active.length<b.players.length?' (setzt aus)':''} · `:''}Spielwert ${g.value}${g.bock?' (Bock, schon verdoppelt)':''} · ${g.reWon?'Re':'Kontra'} gewinnt</div>
-  <div class="chips">${b.players.map(x=>`<span class="chip ${V.sel===x?'sel':''} ${active.includes(x)?'':'out'}" data-p="${esc(x)}" tabindex="0" role="button">${esc(x)}</span>`).join('')}</div>
+  <div class="dealer"><span>${geberOn(b)?`Geber: <b>${esc(dealer)}</b>${active.length<b.players.length?' (setzt aus)':''} · `:''}${!g.failed&&Object.keys(p).length&&g.value?b.players.filter(x=>x in p).map(x=>`<span class="pk ${p[x]>0?'p':p[x]<0?'m':''}">${esc(x)} ${p[x]>0?'+':''}${p[x]}</span>`).join(' '):`Spielwert ${g.value}${g.bock?' (Bock, schon verdoppelt)':''} · ${g.reWon?'Re':'Kontra'} gewinnt`}</span><button class="ib-i" data-a="editInfo" aria-label="Hinweise zur Eingabe">i</button></div>
+  <div class="chips" style="--cc:${b.players.length<=5?b.players.length:b.players.length===6?3:4}">${b.players.map(x=>`<span class="chip ${V.sel===x?'sel':''} ${active.includes(x)?'':'out'}" data-p="${esc(x)}" tabindex="0" role="button">${esc(x)}</span>`).join('')}</div>
   <p class="hint">Namen auf ein Feld ziehen – oder Namen antippen, dann Feld antippen. Namen im Feld antippen entfernt ihn. Felder mit „· 1“ oder „max.“ sind begrenzt: ein neuer Name ersetzt den ältesten.${six?' Bei 6 Spielern gibt es keine Armut.':''}</p>
   <div class="fields">${keys.map(k=>(k==='karl'?'<div class="sep" aria-hidden="true"></div>':'')+fld(k)).join('')}</div>
-  ${g.failed?'':`<div class="prev">${Object.keys(p).length?b.players.filter(x=>x in p).map(x=>`<span class="${p[x]>0?'p':p[x]<0?'m':''}">${esc(x)} ${p[x]>0?'+':''}${p[x]}</span>`).join(''):'<span>Punkte erscheinen, sobald Gewinner und Verlierer feststehen.</span>'}</div>`}
   </div>${V.err?`<p class="err">${esc(V.err)}</p>`:''}
   <div class="foot">${ro?'<button class="btn pri" data-a="toBlock">Zurück zum Block</button>':V.gi>0?`<button class="btn" data-a="moveUp" aria-label="Eine Position nach vorn, wird Spiel ${V.gi}">↑ Nach vorn</button>`:''}${V.gi!=null&&!ro?'<button class="btn" data-a="delGame">Löschen</button>':''}${ro?'':'<button class="btn" data-a="toBlock">Abbrechen</button><button class="btn pri" data-a="saveGame">Speichern</button>'}</div>`;
 }
@@ -347,7 +350,7 @@ function setupV(){head('Ersteinrichtung',bBack('toLogin'));
   <div class="list" style="max-width:440px"><input id="sn" class="inp" placeholder="Ihr Name" autocomplete="username"><input id="sp" class="inp" type="password" placeholder="Kennwort (mind. 8 Zeichen)" autocomplete="new-password"><input id="sp2" class="inp" type="password" placeholder="Kennwort wiederholen" autocomplete="new-password"><button class="btn pri" data-a="setupOk" ${V.busy?'disabled':''}>Admin anlegen</button></div>${msgs()}`}
 function pwV(){head('Kennwort ändern',bBack('home'));
   return `<div class="list" style="max-width:440px"><input id="po" class="inp" type="password" placeholder="Bisheriges Kennwort" autocomplete="current-password"><input id="pn" class="inp" type="password" placeholder="Neues Kennwort (mind. 8 Zeichen)" autocomplete="new-password"><input id="pn2" class="inp" type="password" placeholder="Neues Kennwort wiederholen" autocomplete="new-password"><button class="btn pri" data-a="pwOk" ${V.busy?'disabled':''}>Kennwort ändern</button></div>${msgs()}`}
-function dbloadV(){head('Aus Datenbank laden',bBack('home'));const L=V.list;
+function dbloadV(){head('Aus Datenbank laden',bBack('home'));const L=V.list&&neuZuerst(V.list,x=>localDate(x.datum),x=>x.suffix,x=>x.datum);
   return `${L&&L.length?`<div class="row"><input id="dq" class="inp" style="flex:1" placeholder="Suchen, z. B. Backstubb 2025" autocomplete="off" value="${esc(V.q||'')}" ${V.busy?'disabled':''}><button class="btn pri" id="dqall" data-a="loadAll" ${V.busy?'disabled':''}>Alle laden</button></div>
   <p class="proto" id="dqn"></p>
   <p class="proto">Einen Block antippen lädt ihn aufs Gerät und öffnet ihn. „Alle laden“ lädt alle Blöcke, die gerade angezeigt werden, nacheinander aufs Gerät. Blöcke, die schon auf dem Gerät sind, werden dabei übersprungen.</p>`:''}${V.busy&&V.prog?`<p class="proto">${esc(V.prog)}</p>`:''}${msgs()}
@@ -367,6 +370,7 @@ function keepUF(){const g=id=>{const e=document.getElementById(id);return e?e.va
 
 /* ---------- Versionshistorie (neueste zuerst) ---------- */
 const HISTORY=[
+ ['1.22','15.12.2026','Spiel-Eingabe für Handys, Sortierung',['Auf Handys (bis 600 px Breite) kompakte Spiel-Eingabe: Bockspiel und „nicht zustande“ neben Re/Kontra, Spieler in höchstens zwei Reihen, niedrigere Felder; Hinweise über den i-Knopf.','Die Infozeile zeigt die Punkte jedes Spielers, sobald Spielwert, Gewinner und Verlierer eingetragen sind; die Zeile unter den Feldern entfällt.','„Spiel kam nicht zustande“ setzt Spielwert, Bockspiel und alle Felder zurück.','Gesamtzeile im Spielblock erst ab dem ersten Spiel.','Blocklisten (Gerät und Datenbank): neueste Blöcke oben, nach dem Datum des Blocks.']],
  ['1.21','15.12.2026','Gewinner/Verlierer-Farben wählbar',['Im Menü „Darstellung“: Grün und Rot im Spielblock kräftig (wie bisher), mittel oder blass. Die Wahl wird mit dem Namen gespeichert.']],
  ['1.20','15.12.2026','Zwischenstand: neues Erscheinungsbild',['Farbschemata Blau, Hellblau, Orange, Rot und Grün (Forest Green); Verlauf zu 3/4 in der Themenfarbe, dann nach Silbergrau.','Spielerzeile im Spielblock wahlweise in der Themenfarbe oder grau (Menü „Darstellung“).','Die Darstellung wird mit dem Namen gespeichert und gilt auf jedem Gerät, auf dem man angemeldet ist.','Weitere Filter: Braut, Reicher, Karlchen verhindert, Fuchs verloren; „Karlchen“ und „Fuchs gefangen“ zählen nur noch das Erreichte.']],
  ['v21','15.12.2026','Spielzettel überarbeitet',['Filter unter dem Block; zur Auswahl stehen nur Filter, die im Block vorkommen.','Passende Spiele und betroffene Spieler gelb umrandet, dazu eine Zeile, die pro Spieler und gesamt zusammenzählt.','Info-Knopf (i) mit den wichtigsten Hinweisen statt Text unter dem Block; Bockspiele ohne eigenen Ring (dafür Filter „Bockspiele“).','Gesamtzeile in der Farbe des Farbschemas; kräftigeres Grün/Rot für Gewinner/Verlierer, neue Grautöne (Verursacher dunkelgrau).','Im abgeschlossenen Block lassen sich Spiele ansehen, aber nicht ändern.']],
@@ -517,7 +521,7 @@ const A={
   val(e){V.g.value+= +e.dataset.d},
   re(e){V.g.reWon=e.dataset.v==='1'},
   bock(){V.g.bock=!V.g.bock},
-  failed(){V.g.failed=!V.g.failed;V.err=''},
+  failed(){const an=!V.g.failed,id=V.g.id;V.g=G(0,false,true,{},{id,failed:an});V.sel=null;V.err=''},
   untag(e){const k=e.dataset.f,f=V.g.fields;f[k]=f[k].filter(x=>x!==e.dataset.n);for(const d in NEED)if(locked(d,f))f[d]=[]},
   saveGame(){const g=V.g,b=blk();if(b.closed)return;
     if(g.failed){if(!Object.keys(FX).some(k=>g.fields[k].length)){V.err='Bitte den Verursacher in ein Feld legen.';return}g.value=0}
@@ -608,6 +612,12 @@ const A={
   resetPwOk(){const u=V.uf;close();return run(async()=>{await CLOUD.deleteUser(u.edit);await refresh();V.uf={name:u.name,groups:u.groups,edit:null,admin:u.admin,pw:'',pw2:''}},'Jetzt ein neues Kennwort für '+u.name+' eingeben und „Nutzer anlegen“ tippen.')},
   delGame(){if(blk().closed)return;sheet(`<h2>Spiel ${V.gi+1} löschen?</h2><div class="row"><button class="btn" data-a="closeDlg">Abbrechen</button><button class="btn red" data-a="delGameOk">Löschen</button></div>`);return 'keep'},
   delGameOk(){blk().games.splice(V.gi,1);save();close();V.view='block'},
+  editInfo(){const six=tsz(blk())===6;sheet(`<h2>Hinweise zur Eingabe</h2><ul class="tips">
+    <li><b>Eintragen:</b> Spieler auf ein Feld ziehen oder erst Spieler, dann Feld antippen</li>
+    <li><b>Entfernen:</b> Name im Feld antippen</li>
+    <li><b>Begrenzte Felder</b> („· 1“ oder „max.“): eingetragener Spieler wird durch neuen Spieler ersetzt</li>
+    ${six?'<li>Bei 6 Spielern gibt es keine Armut.</li>':''}
+  </ul><button class="btn pri" data-a="closeDlg" style="width:100%">OK</button>`);return 'keep'},
   blockInfo(){const b=blk();sheet(`<h2>Hinweise zum Spielzettel</h2><ul class="tips">
     <li><b>Neues Spiel eintragen:</b> + oben rechts</li>
     <li><b>Spiel bearbeiten:</b> Zeile antippen. Bei abgeschlossenem Block nur ansehen.</li>
