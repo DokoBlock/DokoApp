@@ -1,5 +1,18 @@
 /* Doppelkopf Block – App (Stand: aus dem Prototyp übernommen, ohne Datenbank) */
-const APP_VERSION='v19',APP_DATE='14.12.2026';   // bei jeder neuen Version anpassen (und VERSION in sw.js)
+const APP_VERSION='v20',APP_DATE='15.12.2026';   // bei jeder neuen Version anpassen (und VERSION in sw.js)
+/* Farbschema (pro Gerät): Schlüssel, Name, Verlauf links, Verlauf rechts */
+const FARBEN=[['br','Blau / Rot','#1f4fa0','#c8102e'],['rb','Rot / Blau','#c8102e','#1f4fa0'],['oh','Orange / Hellblau','#e5791e','#7ec3ec'],['ho','Hellblau / Orange','#7ec3ec','#e5791e'],['gruen','Grün','#0e4a36','#0e4a36']];
+function farbe(){let k='br';try{k=localStorage.getItem('doko-farbe')||'br'}catch(e){}return FARBEN.some(f=>f[0]===k)?k:'br'}
+function setzeFarbe(k){document.documentElement.dataset.farbe=k;try{localStorage.setItem('doko-farbe',k)}catch(e){}
+  const f=FARBEN.find(x=>x[0]===k),m=document.querySelector('meta[name=theme-color]');if(f&&m)m.content=f[2]}
+function rand(){try{return localStorage.getItem('doko-rand')!=='aus'}catch(e){return true}}
+function setzeRand(an){document.documentElement.dataset.rand=an?'an':'aus';try{localStorage.setItem('doko-rand',an?'an':'aus')}catch(e){}}
+const GROESSEN=[['klein','Klein'],['mittel','Mittel'],['gross','Groß']];
+function groesse(){let g='mittel';try{g=localStorage.getItem('doko-schrift')||'mittel'}catch(e){}return GROESSEN.some(x=>x[0]===g)?g:'mittel'}
+function setzeGroesse(g){document.documentElement.dataset.schrift=g;try{localStorage.setItem('doko-schrift',g)}catch(e){}}
+setzeFarbe(farbe());setzeRand(rand());setzeGroesse(groesse());
+function sbw(){document.documentElement.style.setProperty('--sbw',Math.max(0,innerWidth-document.documentElement.clientWidth)+'px')}
+addEventListener('resize',sbw);new ResizeObserver(sbw).observe(document.body);
 {
 const KEY='doko-app-v1',KDIR='doko-dir',KSES='doko-session';
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
@@ -98,7 +111,7 @@ const bBack=a=>`<button class="ib" data-a="${a}" aria-label="Zurück">${ic.back}
 /* ---------- Hauptmenü ---------- */
 function home(){
   head('Doppelkopf Block','',`<button class="ib" data-a="menuHome" aria-label="Menü">${ic.menu}</button>`);
-  return `<div class="login"><h1>Mobiler Doppelkopf-Block</h1><div class="lrow"><div><p>Angemeldet als: <b>${esc(SES.name)}</b>${SES.admin?' (Admin)':''}</p><p>Gruppen: ${myGroups().map(esc).join(', ')||'–'}</p></div>${cards}</div></div>
+  return `<div class="login"><h1>Mobiler Doppelkopf-Block</h1><div class="lrow"><div><p>Angemeldet als: <b>${esc(SES.name)}</b>${SES.admin?' (Admin)':''}</p><p>Gruppen: ${myGroups().map(esc).join(', ')||'–'}</p></div></div></div>
   <div class="tiles"><button class="btn pri" data-a="newBlock">Neuen Spielblock anlegen</button><button class="btn pri" data-a="toLocal">Spielblock öffnen</button><button class="btn" data-a="import">Spielblock aus Datei laden</button><button class="btn" data-a="dbLoad">Spielblock aus DB laden</button></div>
   ${msgs()}<p class="proto" style="text-align:center">${S.blocks.length} ${S.blocks.length===1?'Spielblock':'Spielblöcke'} auf diesem Gerät. Ein Zugriff ist auch offline möglich.</p>
   <p class="proto ver">Version ${typeof APP_VERSION!=='undefined'?APP_VERSION+' vom '+APP_DATE:''}</p>`;
@@ -299,7 +312,7 @@ function usersV(){const u=V.uf;head('Nutzer',bBack('home'));
   ${msgs()}
   <div class="row" style="margin-top:12px">${u.edit?'<button class="btn" data-a="ufNew">Abbrechen</button><button class="btn" data-a="resetPw">Kennwort zurücksetzen</button><button class="btn red" data-a="delUser">Löschen</button>':''}<button class="btn pri" data-a="saveUser" ${V.busy?'disabled':''}>${V.busy?'Bitte warten …':u.edit?'Speichern':'Nutzer anlegen'}</button></div>`}
 function loginV(){head('Doppelkopf Block');
-  return `<div class="login"><h1>Mobiler Doppelkopf-Block</h1><div class="lrow"><div><p>Bitte mit Ihrem Namen anmelden.</p></div>${cards}</div></div>
+  return `<div class="login"><h1>Mobiler Doppelkopf-Block</h1><div class="lrow"><div><p>Bitte mit Ihrem Namen anmelden.</p></div></div></div>
   <div class="list" style="max-width:440px"><input id="ln" class="inp" placeholder="Name" autocomplete="username" autocapitalize="words" value="${esc(V.ln||'')}"><input id="lp" class="inp" type="password" placeholder="Kennwort" autocomplete="current-password"><button class="btn pri" data-a="login" ${V.busy?'disabled':''}>${V.busy?'Anmelden …':'Anmelden'}</button></div>
   ${msgs()}
   ${CLOUD?'':'<p class="proto">Verbindung wird aufgebaut … Für die erste Anmeldung braucht das Gerät Internet.</p>'}
@@ -329,6 +342,7 @@ function keepUF(){const g=id=>{const e=document.getElementById(id);return e?e.va
 
 /* ---------- Versionshistorie (neueste zuerst) ---------- */
 const HISTORY=[
+ ['v20','15.12.2026','Neues Logo und Farbschemata',['Neues Logo: Foto der Herz-Zehn und Kreuz-Dame als rundes Medaillon rechts im Kopfbereich.','Menü „Darstellung“ (im Hauptmenü und im Menü des Spielblocks): Farbschema (Blau/Rot, Rot/Blau, Orange/Hellblau, Hellblau/Orange, Grün) und Schriftgröße im Spielblock (klein, mittel, groß) – pro Gerät wählbar.','Weiße Überschriften wahlweise mit feinem schwarzem Rand (Menü „Darstellung“).']],
  ['v19','14.12.2026','Versionshistorie',['Neuer Menüpunkt „Versionshistorie“: zeigt, wann was dazugekommen ist.']],
  ['v18','14.12.2026','Sortierung bei mehreren Blöcken',['Statistik, Bilanz und Chart über mehrere Blöcke: Spieler alphabetisch, Gäste (G) danach.']],
  ['v17','14.12.2026','Auswertung über mehrere Blöcke',['„Spielblock öffnen“: Knöpfe Statistik, Bilanz und Chart für alle angezeigten Blöcke.','Statistik zusätzlich mit Spieltagen, Blöcken, Summe und Ø pro Block.','Chart mit einem Punkt pro Block.','Menüpunkt „Nutzer und Gruppen aktualisieren“ entfernt (lädt beim Start automatisch).']],
@@ -348,6 +362,16 @@ const HISTORY=[
  ['v2','14.12.2026','Anmeldung und Datenbank',['Anmeldung mit Name und Kennwort, Admin- und Spieler-Rechte.','Gruppen und Nutzer verwalten, Blöcke laden und hochladen.','Import und Export im Format der bisherigen App.','Offline nutzbar, als App auf dem Startbildschirm.']],
  ['v1','14.12.2026','Erste Version',['Spielzettel, Spiel-Eingabe mit allen Ausfüllregeln, Statistik, Bilanz, Chart, Geber-Markierung.']]
 ];
+function farbeV(){head('Darstellung',bBack(V.zurueck||'home'));const cur=farbe(),gr=groesse();
+  return `<p class="proto">Diese Einstellungen gelten nur für dieses Gerät. Jeder kann sie auf seinem Handy so wählen, wie es ihm gefällt.</p>
+  <h2>Farbschema</h2>
+  <div class="list">${FARBEN.map(([k,t,c1,c2])=>`<button class="item farb ${cur===k?'on':''}" data-a="setFarbe" data-k="${k}"><span class="sw" style="background:linear-gradient(90deg,${c1},${c2})"></span><b style="flex:1;text-align:left">${esc(t)}</b><span class="chk">${cur===k?'✓':''}</span></button>`).join('')}</div>
+  <h2>Schrift in der Kopfzeile</h2>
+  <button class="item ${rand()?'on':''}" data-a="toggleRand" style="width:100%;text-align:left"><span class="chk">${rand()?'✓':''}</span><span style="flex:1"><b>Schwarzer Schriftrand</b><small>macht die weiße Schrift auf hellen Farben besser lesbar</small></span></button>
+  <h2>Schriftgröße im Spielblock</h2>
+  <div class="tiles3">${GROESSEN.map(([k,t])=>`<button class="btn ${gr===k?'pri':''}" data-a="setGroesse" data-g="${k}">${t}</button>`).join('')}</div>
+  <p class="proto">Bei vielen Spielern passt mit „Klein“ mehr in eine Zeile.</p>
+  <div class="tw stick"><table class="blk"><thead><tr><th>Christian</th><th>Dirk</th><th>Gregor</th><th>Lars</th><th>#</th></tr></thead><tbody><tr><td class="w">3</td><td class="w">3</td><td class="l">-3</td><td class="l">-3</td><td class="n"><span class="nb">1</span></td></tr></tbody></table></div><p class="proto">Beispiel</p>`}
 function historyV(){head('Versionshistorie',bBack('home'));
   return `<div class="list">${HISTORY.map(([v,d,t,items],i)=>`<div class="item hist${i===0?' on':''}"><div style="flex:1"><b>${esc(v)} · ${esc(t)}</b><small>${esc(d)}${i===0?' · aktuelle Version':''}</small><ul>${items.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div></div>`).join('')}</div>`}
 
@@ -359,7 +383,7 @@ const close=()=>document.getElementById('dlg').innerHTML='';
 function render(){
   if(!SES&&V.view!=='login'&&V.view!=='setup')V={view:'login',setupNeeded:V.setupNeeded};
   const app=document.getElementById('app');
-  app.innerHTML=V.view==='home'?home():V.view==='pick'?pick():V.view==='block'?block():V.view==='game'?editor():V.view==='stats'?stats():V.view==='bilanz'?bilanz():V.view==='groups'?groupsV():V.view==='users'?usersV():V.view==='login'?loginV():V.view==='setup'?setupV():V.view==='pw'?pwV():V.view==='dbload'?dbloadV():V.view==='bulk'?bulkV():V.view==='local'?localV():V.view==='mstats'||V.view==='mbilanz'||V.view==='mchart'?multiV():V.view==='backup'?backupV():V.view==='history'?historyV():chart();
+  app.innerHTML=V.view==='home'?home():V.view==='pick'?pick():V.view==='block'?block():V.view==='game'?editor():V.view==='stats'?stats():V.view==='bilanz'?bilanz():V.view==='groups'?groupsV():V.view==='users'?usersV():V.view==='login'?loginV():V.view==='setup'?setupV():V.view==='pw'?pwV():V.view==='dbload'?dbloadV():V.view==='bulk'?bulkV():V.view==='local'?localV():V.view==='mstats'||V.view==='mbilanz'||V.view==='mchart'?multiV():V.view==='backup'?backupV():V.view==='history'?historyV():V.view==='farbe'?farbeV():chart();
   const hd=document.getElementById('hd');if(hd)document.documentElement.style.setProperty('--hdh',hd.offsetHeight+'px');
   if(V.view==='chart'||V.view==='mchart')drawChart();
   if(V.view==='dbload'||V.view==='local')applyFilter();
@@ -446,7 +470,7 @@ async function bulk(files){V.log=[];V.busy=true;V.err='';V.ok='';V.prog='Lese Da
   V.busy=false;V.prog='';V.ok=`${neu} neu, ${upd} aktualisiert, ${same} unverändert übersprungen, ${dup} Duplikate übersprungen${err?', '+err+' Fehler':''}.`;render()}
 const A={
   home(){V={view:'home'};close()},
-  toBlock(){V.view='block';close()},
+  toBlock(){V.view='block';delete V.zurueck;close()},
   open(e){V={view:'block',bid:e.dataset.id,filter:''}},
   newBlock(){const g=myGroups();if(!g.length){sheet('<h2>Keine Gruppe</h2><p>Sie sind noch keiner Gruppe zugeordnet. Bitte beim Admin melden.</p><button class="btn" data-a="closeDlg">OK</button>');return 'keep'}V={view:'pick',pick:{group:g[0],order:[],guests:[],fixed:[]}}},
   seatOn(e){V.pick.order.push(e.dataset.n)},
@@ -499,6 +523,11 @@ const A={
   toBulk(){V={view:'bulk',log:[]};close()},
   toPw(){V={view:'pw'};close()},
   toHistory(){V={view:'history'};close()},
+  toFarbe(){V={view:'farbe'};close()},
+  toFarbeBlock(){V.view='farbe';V.zurueck='toBlock';close()},
+  setFarbe(e){setzeFarbe(e.dataset.k)},
+  toggleRand(){setzeRand(!rand())},
+  setGroesse(e){setzeGroesse(e.dataset.g)},
   toLogin(){V={view:'login',setupNeeded:V.setupNeeded}},
   toSetup(){V={view:'setup'}},
   login(){const n=val('ln'),p=document.getElementById('lp').value;V.ln=n;V.ok='';
@@ -548,10 +577,10 @@ const A={
   menuBlock(){const b=blk();sheet(`<h2>${esc(title(b))}</h2><div class="menu">
     <button data-a="toBlock">Spielzettel</button><button data-a="toStats">Statistik</button><button data-a="toBilanz">Bilanz</button><button data-a="toChart">Chart</button><hr>
     <button data-a="comment">Kommentar</button><button data-a="addPlayer" ${b.closed?'disabled':''}>Spieler & Sitzplätze</button><button data-a="toggleClose">${b.closed?'Block aufschließen':'Block abschließen'}</button><hr>
-    <button data-a="export">Block exportieren (JSON)</button>${SES&&SES.admin?'<button data-a="upload">In Datenbank hochladen</button>':''}<hr><button data-a="home">Hauptmenü</button></div>`);return 'keep'},
+    <button data-a="export">Block exportieren (JSON)</button>${SES&&SES.admin?'<button data-a="upload">In Datenbank hochladen</button>':''}<hr><button data-a="toFarbeBlock">Darstellung</button><button data-a="home">Hauptmenü</button></div>`);return 'keep'},
   menuHome(){const a=SES&&SES.admin;sheet(`<h2>Menü</h2><div class="menu">
     ${a?'<button data-a="toGroups">Gruppen (Admin)</button><button data-a="toUsers">Nutzer (Admin)</button><button data-a="toBulk">Alte Blöcke importieren (Admin)</button><button data-a="toBackup">Gesamtexport / Sicherung (Admin)</button><hr>':''}
-    <button data-a="toHistory">Versionshistorie</button><button data-a="toPw">Kennwort ändern</button><hr><button data-a="logout">Abmelden</button></div><p class="proto" style="text-align:center">Version ${typeof APP_VERSION!=='undefined'?APP_VERSION+' vom '+APP_DATE:''} · <a href="#" data-a="reloadApp">neueste Version laden</a></p>`);return 'keep'},
+    <button data-a="toFarbe">Darstellung</button><button data-a="toHistory">Versionshistorie</button><button data-a="toPw">Kennwort ändern</button><hr><button data-a="logout">Abmelden</button></div><p class="proto" style="text-align:center">Version ${typeof APP_VERSION!=='undefined'?APP_VERSION+' vom '+APP_DATE:''} · <a href="#" data-a="reloadApp">neueste Version laden</a></p>`);return 'keep'},
   reloadApp(){close();sheet('<h2>Lade die neueste Version …</h2><p>Ihre Blöcke und Ihre Anmeldung bleiben erhalten.</p>');
     (async()=>{try{
       await Promise.all(['./','index.html','js/app.js','js/cloud.js','js/firebase-config.js','css/app.css','sw.js','manifest.webmanifest'].map(f=>fetch(f,{cache:'reload'}).catch(()=>{})));

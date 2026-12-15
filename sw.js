@@ -1,11 +1,11 @@
 /* Service Worker: hält die App für den Offline-Start auf dem Gerät vor.
    Bei jeder neuen Version VERSION hochzählen, dann holen sich die Geräte die neuen Dateien. */
-const VERSION = 'v19';
+const VERSION = 'v20';
 const CACHE = 'doko-' + VERSION;
 const FILES = [
   './', 'index.html', 'css/app.css', 'js/app.js', 'js/cloud.js', 'js/firebase-config.js', 'manifest.webmanifest',
   'vendor/firebase/firebase-app.js', 'vendor/firebase/firebase-auth.js', 'vendor/firebase/firebase-firestore-lite.js',
-  'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
+  'icons/icon.svg', 'img/logo-rund.webp', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
   'fonts/barlow-latin-400-normal.woff2', 'fonts/barlow-latin-500-normal.woff2',
   'fonts/barlow-latin-600-normal.woff2', 'fonts/barlow-latin-700-normal.woff2',
   'fonts/barlow-condensed-latin-500-normal.woff2', 'fonts/barlow-condensed-latin-600-normal.woff2',
