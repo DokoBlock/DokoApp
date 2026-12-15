@@ -1,5 +1,5 @@
 /* Doppelkopf Block – App (Stand: aus dem Prototyp übernommen, ohne Datenbank) */
-const APP_VERSION='1.20',APP_DATE='15.12.2026';   // bei jeder neuen Version anpassen (und VERSION in sw.js)
+const APP_VERSION='1.21',APP_DATE='15.12.2026';   // bei jeder neuen Version anpassen (und VERSION in sw.js)
 /* Farbschema (pro Gerät): Schlüssel, Name, Verlauf links, Verlauf rechts */
 const FARBEN=[['br','Blau','#1f4fa0','#c0c0c0'],['ho','Hellblau','#7ec3ec','#c0c0c0'],['oh','Orange','#e5791e','#c0c0c0'],['rb','Rot','#c8102e','#c0c0c0'],['gruen','Grün','#228b22','#c0c0c0']];
 function farbe(){let k='br';try{k=localStorage.getItem('doko-farbe')||'br'}catch(e){}return FARBEN.some(f=>f[0]===k)?k:'br'}
@@ -7,12 +7,15 @@ function setzeFarbe(k){document.documentElement.dataset.farbe=k;try{localStorage
   const f=FARBEN.find(x=>x[0]===k),m=document.querySelector('meta[name=theme-color]');if(f&&m)m.content=f[2]}
 function rand(){try{return localStorage.getItem('doko-rand')!=='aus'}catch(e){return true}}
 function kopf(){let k='farbe';try{k=localStorage.getItem('doko-kopf')||'farbe'}catch(e){}return k==='grau'?'grau':'farbe'}
+const TOENE=[['kraeftig','Kräftig'],['mittel','Mittel'],['blass','Blass']];
+function ton(){let t='kraeftig';try{t=localStorage.getItem('doko-ton')||'kraeftig'}catch(e){}return TOENE.some(x=>x[0]===t)?t:'kraeftig'}
+function setzeTon(t){document.documentElement.dataset.ton=t;try{localStorage.setItem('doko-ton',t)}catch(e){}}
 function setzeKopf(k){document.documentElement.dataset.kopf=k;try{localStorage.setItem('doko-kopf',k)}catch(e){}}
 function setzeRand(an){document.documentElement.dataset.rand=an?'an':'aus';try{localStorage.setItem('doko-rand',an?'an':'aus')}catch(e){}}
 const GROESSEN=[['klein','Klein'],['mittel','Mittel'],['gross','Groß']];
 function groesse(){let g='mittel';try{g=localStorage.getItem('doko-schrift')||'mittel'}catch(e){}return GROESSEN.some(x=>x[0]===g)?g:'mittel'}
 function setzeGroesse(g){document.documentElement.dataset.schrift=g;try{localStorage.setItem('doko-schrift',g)}catch(e){}}
-setzeFarbe(farbe());setzeRand(rand());setzeKopf(kopf());
+setzeFarbe(farbe());setzeRand(rand());setzeKopf(kopf());setzeTon(ton());
 setzeGroesse(groesse());
 function sbw(){document.documentElement.style.setProperty('--sbw',Math.max(0,innerWidth-document.documentElement.clientWidth)+'px')}
 addEventListener('resize',sbw);new ResizeObserver(sbw).observe(document.body);
@@ -25,10 +28,10 @@ let D=load(KDIR,{users:[],groups:{}});   // Nutzer und Gruppen (zwischengespeich
 let CLOUD=null;                          // Datenbank-Baustein (js/cloud.js), sobald geladen
 /* Darstellung im Nutzerprofil: gilt auf allen Geräten. Ohne Internet bleibt sie hier gespeichert und wird beim nächsten Mal übertragen. */
 const KDOFFEN='doko-darst-offen';let darstT=null;
-function darst(){return {farbe:farbe(),rand:rand()?'an':'aus',kopf:kopf(),schrift:groesse()}}
+function darst(){return {farbe:farbe(),rand:rand()?'an':'aus',kopf:kopf(),schrift:groesse(),ton:ton()}}
 function wendeDarstAn(d){if(!d||typeof d!=='object')return;
   if(FARBEN.some(f=>f[0]===d.farbe))setzeFarbe(d.farbe);if(d.rand==='an'||d.rand==='aus')setzeRand(d.rand==='an');
-  if(d.kopf==='farbe'||d.kopf==='grau')setzeKopf(d.kopf);if(GROESSEN.some(g=>g[0]===d.schrift))setzeGroesse(d.schrift)}
+  if(d.kopf==='farbe'||d.kopf==='grau')setzeKopf(d.kopf);if(GROESSEN.some(g=>g[0]===d.schrift))setzeGroesse(d.schrift);if(TOENE.some(x=>x[0]===d.ton))setzeTon(d.ton)}
 function darstSenden(){try{localStorage.setItem(KDOFFEN,'1')}catch(e){}clearTimeout(darstT);
   darstT=setTimeout(()=>{if(!CLOUD||!SES||!CLOUD.saveDarstellung)return;CLOUD.saveDarstellung(darst()).then(()=>{try{localStorage.removeItem(KDOFFEN)}catch(e){}}).catch(()=>{})},700)}
 function profilAnmelden(me){const d=me&&me.darstellung;const ses=me&&{uid:me.uid,name:me.name,groups:me.groups,admin:me.admin};let offen=false;try{offen=localStorage.getItem(KDOFFEN)==='1'}catch(e){}
@@ -364,6 +367,7 @@ function keepUF(){const g=id=>{const e=document.getElementById(id);return e?e.va
 
 /* ---------- Versionshistorie (neueste zuerst) ---------- */
 const HISTORY=[
+ ['1.21','15.12.2026','Gewinner/Verlierer-Farben wählbar',['Im Menü „Darstellung“: Grün und Rot im Spielblock kräftig (wie bisher), mittel oder blass. Die Wahl wird mit dem Namen gespeichert.']],
  ['1.20','15.12.2026','Zwischenstand: neues Erscheinungsbild',['Farbschemata Blau, Hellblau, Orange, Rot und Grün (Forest Green); Verlauf zu 3/4 in der Themenfarbe, dann nach Silbergrau.','Spielerzeile im Spielblock wahlweise in der Themenfarbe oder grau (Menü „Darstellung“).','Die Darstellung wird mit dem Namen gespeichert und gilt auf jedem Gerät, auf dem man angemeldet ist.','Weitere Filter: Braut, Reicher, Karlchen verhindert, Fuchs verloren; „Karlchen“ und „Fuchs gefangen“ zählen nur noch das Erreichte.']],
  ['v21','15.12.2026','Spielzettel überarbeitet',['Filter unter dem Block; zur Auswahl stehen nur Filter, die im Block vorkommen.','Passende Spiele und betroffene Spieler gelb umrandet, dazu eine Zeile, die pro Spieler und gesamt zusammenzählt.','Info-Knopf (i) mit den wichtigsten Hinweisen statt Text unter dem Block; Bockspiele ohne eigenen Ring (dafür Filter „Bockspiele“).','Gesamtzeile in der Farbe des Farbschemas; kräftigeres Grün/Rot für Gewinner/Verlierer, neue Grautöne (Verursacher dunkelgrau).','Im abgeschlossenen Block lassen sich Spiele ansehen, aber nicht ändern.']],
  ['v20','15.12.2026','Neues Logo und Farbschemata',['Neues Logo: Foto der Herz-Zehn und Kreuz-Dame als rundes Medaillon rechts im Kopfbereich.','Menü „Darstellung“ (im Hauptmenü und im Menü des Spielblocks): Farbschema (Blau/Rot, Rot/Blau, Orange/Hellblau, Hellblau/Orange, Grün) und Schriftgröße im Spielblock (klein, mittel, groß) – pro Gerät wählbar.','Weiße Überschriften wahlweise mit feinem schwarzem Rand (Menü „Darstellung“).']],
@@ -394,6 +398,8 @@ function farbeV(){head('Darstellung',bBack(V.zurueck||'home'));const cur=farbe()
   <button class="item ${rand()?'on':''}" data-a="toggleRand" style="width:100%;text-align:left"><span class="chk">${rand()?'✓':''}</span><span style="flex:1"><b>Schwarzer Schriftrand</b><small>macht die weiße Schrift auf hellen Farben besser lesbar</small></span></button>
   <h2>Spielerzeile im Spielblock</h2>
   <div class="tiles3" style="grid-template-columns:1fr 1fr">${[['farbe','In Themenfarbe'],['grau','Grau']].map(([k,t])=>`<button class="btn ${kopf()===k?'pri':''}" data-a="setKopf" data-k="${k}">${t}</button>`).join('')}</div>
+  <h2>Gewinner/Verlierer im Spielblock</h2>
+  <div class="tiles3">${TOENE.map(([k,t])=>`<button class="btn ${ton()===k?'pri':''}" data-a="setTon" data-t="${k}">${t}</button>`).join('')}</div>
   <h2>Schriftgröße im Spielblock</h2>
   <div class="tiles3">${GROESSEN.map(([k,t])=>`<button class="btn ${gr===k?'pri':''}" data-a="setGroesse" data-g="${k}">${t}</button>`).join('')}</div>
   <p class="proto">Bei vielen Spielern passt mit „Klein“ mehr in eine Zeile.</p>
@@ -554,6 +560,7 @@ const A={
   setFarbe(e){setzeFarbe(e.dataset.k);darstSenden()},
   toggleRand(){setzeRand(!rand());darstSenden()},
   setKopf(e){setzeKopf(e.dataset.k);darstSenden()},
+  setTon(e){setzeTon(e.dataset.t);darstSenden()},
   setGroesse(e){setzeGroesse(e.dataset.g);darstSenden()},
   toLogin(){V={view:'login',setupNeeded:V.setupNeeded}},
   toSetup(){V={view:'setup'}},

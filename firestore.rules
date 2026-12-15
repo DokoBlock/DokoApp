@@ -11,11 +11,12 @@ service cloud.firestore {
     function isAdmin()    { return hasProfile() && me().admin == true; }
     // Darstellung eines Nutzers: nur diese vier Werte, nur erlaubte Inhalte
     function validDarstellung(d) {
-      return d is map && d.keys().hasOnly(['farbe', 'rand', 'kopf', 'schrift'])
+      return d is map && d.keys().hasOnly(['farbe', 'rand', 'kopf', 'schrift', 'ton'])
         && d.get('farbe', 'br') in ['br', 'ho', 'oh', 'rb', 'gruen']
         && d.get('rand', 'an') in ['an', 'aus']
         && d.get('kopf', 'farbe') in ['farbe', 'grau']
-        && d.get('schrift', 'mittel') in ['klein', 'mittel', 'gross'];
+        && d.get('schrift', 'mittel') in ['klein', 'mittel', 'gross']
+        && d.get('ton', 'kraeftig') in ['kraeftig', 'mittel', 'blass'];
     }
     function inGroup(team){ return hasProfile() && (me().admin == true || team in me().groups); }
     function setupDone()  { return exists(/databases/$(database)/documents/config/setup); }
