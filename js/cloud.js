@@ -8,7 +8,7 @@ import {
   updatePassword, reauthenticateWithCredential, EmailAuthProvider
 } from '../vendor/firebase/firebase-auth.js';
 import {
-  getFirestore, doc, collection, getDoc, getDocs, setDoc, deleteDoc, query, where, writeBatch
+  getFirestore, doc, collection, getDoc, getDocs, setDoc, updateDoc, deleteDoc, query, where, writeBatch
 } from '../vendor/firebase/firebase-firestore-lite.js';
 import { firebaseConfig } from './firebase-config.js';
 
@@ -43,7 +43,7 @@ async function profile(uid) {
   const s = await getDoc(doc(db, 'users', uid));
   if (!s.exists()) { const e = new Error('Für diesen Zugang gibt es kein Nutzerprofil. Bitte beim Admin melden.'); e.code = 'no-profile'; throw e; }
   const d = s.data();
-  return { uid, name: d.name, groups: d.groups || [], admin: !!d.admin };
+  return { uid, name: d.name, groups: d.groups || [], admin: !!d.admin, darstellung: d.darstellung || null };
 }
 
 const summary = (id, o, fp) => ({
@@ -91,6 +91,8 @@ window.Cloud = {
       return c.user.uid;
     } finally { await deleteApp(tmp); }
   }),
+  // Darstellung (Farbschema usw.) des angemeldeten Nutzers – das einzige Feld, das jeder bei sich selbst ändern darf
+  saveDarstellung: wrap(d => updateDoc(doc(db, 'users', auth.currentUser.uid), { darstellung: d })),
   saveUser: wrap((uid, data) => setDoc(doc(db, 'users', uid), data, { merge: true })),
   deleteUser: wrap(uid => deleteDoc(doc(db, 'users', uid))),
   saveGroup: wrap((name, data) => setDoc(doc(db, 'groups', name), data, { merge: true })),

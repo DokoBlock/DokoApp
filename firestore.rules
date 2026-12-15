@@ -9,6 +9,14 @@ service cloud.firestore {
     function hasProfile() { return signedIn() && exists(userDoc()); }
     function me()         { return get(userDoc()).data; }
     function isAdmin()    { return hasProfile() && me().admin == true; }
+    // Darstellung eines Nutzers: nur diese vier Werte, nur erlaubte Inhalte
+    function validDarstellung(d) {
+      return d is map && d.keys().hasOnly(['farbe', 'rand', 'kopf', 'schrift'])
+        && d.get('farbe', 'br') in ['br', 'ho', 'oh', 'rb', 'gruen']
+        && d.get('rand', 'an') in ['an', 'aus']
+        && d.get('kopf', 'farbe') in ['farbe', 'grau']
+        && d.get('schrift', 'mittel') in ['klein', 'mittel', 'gross'];
+    }
     function inGroup(team){ return hasProfile() && (me().admin == true || team in me().groups); }
     function setupDone()  { return exists(/databases/$(database)/documents/config/setup); }
 
@@ -27,7 +35,11 @@ service cloud.firestore {
       allow create: if isAdmin()
                     || (signedIn() && request.auth.uid == uid && !setupDone()
                         && request.resource.data.admin == true);
-      allow update, delete: if isAdmin();
+      allow update: if isAdmin()
+                    || (signedIn() && request.auth.uid == uid
+                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['darstellung'])
+                        && validDarstellung(request.resource.data.darstellung));
+      allow delete: if isAdmin();
     }
 
     // Gruppen mit ihren Einstellungen (z. B. Spende in Euro anzeigen).
