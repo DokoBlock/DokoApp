@@ -152,3 +152,22 @@ textarea.inp{min-height:160px;font:13px/1.4 ui-monospace,monospace}
 
 /* Versionshistorie */
 .hist ul{margin:6px 0 2px;padding-left:20px;font-size:15px}.hist li{margin:2px 0}
+
+/* ---------- Farbschemata (Auswahl im Menü, pro Gerät) ---------- */
+:root{--c1:#0e4a36;--c2:#0e4a36}
+html[data-farbe="br"]{--c1:#1f4fa0;--c2:#c8102e;--felt:#1f4fa0;--felt2:#173d7d}
+html[data-farbe="rb"]{--c1:#c8102e;--c2:#1f4fa0;--felt:#b30d29;--felt2:#8f0a20}
+html[data-farbe="oh"]{--c1:#e5791e;--c2:#7ec3ec;--felt:#b85a14;--felt2:#9a4c10}
+html[data-farbe="ho"]{--c1:#7ec3ec;--c2:#e5791e;--felt:#2a7fb8;--felt2:#1f6a9c}
+header,.login{background:linear-gradient(90deg,var(--c1),var(--c2))}
+.ib.add{color:var(--felt)}
+/* weiße Überschriften mit feinem schwarzem Rand, damit sie auch auf hellen Farben lesbar bleiben */
+html:not([data-rand="aus"]) header h1,html:not([data-rand="aus"]) .login h1,html:not([data-rand="aus"]) .login p{text-shadow:-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,1px 1px 0 #000,0 -1px 0 #000,0 1px 0 #000,-1px 0 0 #000,1px 0 0 #000,0 2px 6px rgba(0,0,0,.35)}
+html:not([data-rand="aus"]) header h1,html:not([data-rand="aus"]) .login h1{letter-spacing:.3px}
+/* Farbschema-Auswahl */
+.farb .sw{width:64px;height:32px;border-radius:8px;flex:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
+
+/* ---------- Logo: Foto als Band rechts im Kopfbereich, läuft nach links in die Farbe aus ---------- */
+.login{position:relative;min-height:156px}
+.login::after{content:'';position:absolute;top:0;bottom:0;right:0;width:64%;background:url(../img/logo-band.webp) right center/cover no-repeat;-webkit-mask-image:linear-gradient(90deg,transparent,#000 60%);mask-image:linear-gradient(90deg,transparent,#000 60%);pointer-events:none}
+.login>*{position:relative;z-index:1}
