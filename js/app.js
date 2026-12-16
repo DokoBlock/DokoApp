@@ -1,5 +1,5 @@
 /* Doppelkopf Block – App (Stand: aus dem Prototyp übernommen, ohne Datenbank) */
-const APP_VERSION='1.23',APP_DATE='15.12.2026';   // bei jeder neuen Version anpassen (und VERSION in sw.js)
+const APP_VERSION='1.24',APP_DATE='16.12.2026';   // bei jeder neuen Version anpassen (und VERSION in sw.js)
 /* Farbschema (pro Gerät): Schlüssel, Name, Verlauf links, Verlauf rechts */
 const FARBEN=[['br','Blau','#1f4fa0','#c0c0c0'],['ho','Hellblau','#7ec3ec','#c0c0c0'],['oh','Orange','#e5791e','#c0c0c0'],['rb','Rot','#c8102e','#c0c0c0'],['gruen','Grün','#228b22','#c0c0c0']];
 function farbe(){let k='br';try{k=localStorage.getItem('doko-farbe')||'br'}catch(e){}return FARBEN.some(f=>f[0]===k)?k:'br'}
@@ -209,7 +209,7 @@ function editor(){
   <div class="chips" style="--cc:${b.players.length<=5?b.players.length:b.players.length===6?3:4}">${b.players.map(x=>`<span class="chip ${V.sel===x?'sel':''} ${active.includes(x)?'':'out'}" data-p="${esc(x)}" tabindex="0" role="button">${esc(x)}</span>`).join('')}</div>
   <div class="fields">${keys.map(k=>(k==='karl'?'<div class="sep" aria-hidden="true"></div>':'')+fld(k)).join('')}</div>
   </div>${V.err?`<p class="err">${esc(V.err)}</p>`:''}
-  <div class="foot">${ro?'<button class="btn pri" data-a="toBlock">Zurück zum Block</button>':V.gi>0?`<button class="btn" data-a="moveUp" aria-label="Eine Position nach vorn, wird Spiel ${V.gi}">↑ Nach vorn</button>`:''}${V.gi!=null&&!ro?'<button class="btn" data-a="delGame">Löschen</button>':''}${ro?'':'<button class="btn" data-a="toBlock">Abbrechen</button><button class="btn pri" data-a="saveGame">Speichern</button>'}</div>`;
+  <div class="foot">${ro?'<button class="btn pri" data-a="toBlock">Zurück zum Block</button>':V.gi>0?`<button class="btn" data-a="moveUp" aria-label="Eine Position nach vorn, wird Spiel ${V.gi}">↑ Nach vorn</button>`:''}${ro?'':'<button class="btn" data-a="toBlock">Abbrechen</button><button class="btn pri" data-a="saveGame">Speichern</button>'}</div>`;
 }
 
 /* ---------- Statistik ---------- */
@@ -369,6 +369,7 @@ function keepUF(){const g=id=>{const e=document.getElementById(id);return e?e.va
 
 /* ---------- Versionshistorie (neueste zuerst) ---------- */
 const HISTORY=[
+ ['1.24','16.12.2026','Gesamtzeile in Gold',['Die Gesamtzeile im Spielblock ist jetzt goldfarben, unabhängig vom Farbschema.','Einzelne Spiele lassen sich nicht mehr löschen – sie können weiterhin bearbeitet und verschoben werden.']],
  ['1.23','15.12.2026','Spiel-Eingabe besser lesbar',['Zielfelder hellgrau, auch in der dunklen Darstellung gut vom Hintergrund abgesetzt.','Eingetragene Spieler in allen Feldern in der Farbe ihrer Partei (Gewinner grün, Verlierer rot).','Hinweise zur Eingabe über den i-Knopf jetzt auf allen Bildschirmen; der Text unter den Spielern entfällt.','Sitzreihenfolge: beim ersten Spieler kein Pfeil nach vorn, beim letzten kein Pfeil nach hinten.']],
  ['1.22','15.12.2026','Spiel-Eingabe für Handys, Sortierung',['Auf Handys (bis 600 px Breite) kompakte Spiel-Eingabe: Bockspiel und „nicht zustande“ neben Re/Kontra, Spieler in höchstens zwei Reihen, niedrigere Felder; Hinweise über den i-Knopf.','Die Infozeile zeigt die Punkte jedes Spielers, sobald Spielwert, Gewinner und Verlierer eingetragen sind; die Zeile unter den Feldern entfällt.','„Spiel kam nicht zustande“ setzt Spielwert, Bockspiel und alle Felder zurück.','Gesamtzeile im Spielblock erst ab dem ersten Spiel.','Blocklisten (Gerät und Datenbank): neueste Blöcke oben, nach dem Datum des Blocks.']],
  ['1.21','15.12.2026','Gewinner/Verlierer-Farben wählbar',['Im Menü „Darstellung“: Grün und Rot im Spielblock kräftig (wie bisher), mittel oder blass. Die Wahl wird mit dem Namen gespeichert.']],
@@ -610,8 +611,6 @@ const A={
     <p><b>2.</b> Danach hier auf „Weiter“ tippen. ${esc(u.name)} wird mit denselben Gruppen neu angelegt, Sie vergeben nur ein neues Kennwort. Seine Spiele bleiben erhalten.</p>
     <div class="row"><button class="btn" data-a="closeDlg">Abbrechen</button><button class="btn pri" data-a="resetPwOk">Weiter</button></div>`);return 'keep'},
   resetPwOk(){const u=V.uf;close();return run(async()=>{await CLOUD.deleteUser(u.edit);await refresh();V.uf={name:u.name,groups:u.groups,edit:null,admin:u.admin,pw:'',pw2:''}},'Jetzt ein neues Kennwort für '+u.name+' eingeben und „Nutzer anlegen“ tippen.')},
-  delGame(){if(blk().closed)return;sheet(`<h2>Spiel ${V.gi+1} löschen?</h2><div class="row"><button class="btn" data-a="closeDlg">Abbrechen</button><button class="btn red" data-a="delGameOk">Löschen</button></div>`);return 'keep'},
-  delGameOk(){blk().games.splice(V.gi,1);save();close();V.view='block'},
   editInfo(){const six=tsz(blk())===6;sheet(`<h2>Hinweise zur Eingabe</h2><ul class="tips">
     <li><b>Eintragen:</b> Spieler auf ein Feld ziehen oder erst Spieler, dann Feld antippen</li>
     <li><b>Entfernen:</b> Name im Feld antippen</li>
