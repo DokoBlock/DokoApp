@@ -1,5 +1,5 @@
 /* Doppelkopf Block – App (Stand: aus dem Prototyp übernommen, ohne Datenbank) */
-const APP_VERSION='1.27',APP_DATE='17.12.2026';   // bei jeder neuen Version anpassen (und VERSION in sw.js)
+const APP_VERSION='1.28',APP_DATE='17.12.2026';   // bei jeder neuen Version anpassen (und VERSION in sw.js)
 /* Farbschema (pro Gerät): Schlüssel, Name, Verlauf links, Verlauf rechts */
 const FARBEN=[['br','Blau','#1f4fa0','#c0c0c0'],['ho','Violett','#9966cc','#c0c0c0'],['oh','Orange','#e5791e','#c0c0c0'],['rb','Rot','#c8102e','#c0c0c0'],['gruen','Grün','#228b22','#c0c0c0']];
 function farbe(){let k='br';try{k=localStorage.getItem('doko-farbe')||'br'}catch(e){}return FARBEN.some(f=>f[0]===k)?k:'br'}
@@ -349,10 +349,7 @@ function loginV(){head('Doppelkopf Block');
   <div class="list" style="max-width:440px"><input id="ln" class="inp" placeholder="Name" autocomplete="username" autocapitalize="words" value="${esc(V.ln||'')}"><input id="lp" class="inp" type="password" placeholder="Kennwort" autocomplete="current-password"><button class="btn pri" data-a="login" ${V.busy?'disabled':''}>${V.busy?'Anmelden …':'Anmelden'}</button></div>
   ${msgs()}
   ${CLOUD?'':'<p class="proto">Verbindung wird aufgebaut … Für die erste Anmeldung braucht das Gerät Internet.</p>'}
-  ${V.setupNeeded?'<p class="proto">Es ist noch kein Admin eingerichtet.</p><button class="btn" data-a="toSetup">Ersteinrichtung starten</button>':'<p class="proto">Kennwort vergessen? Bitte beim Admin melden.</p>'}`}
-function setupV(){head('Ersteinrichtung',bBack('toLogin'));
-  return `<p>Sie legen jetzt den ersten Admin an. Mit diesem Namen und Kennwort melden Sie sich künftig an.</p>
-  <div class="list" style="max-width:440px"><input id="sn" class="inp" placeholder="Ihr Name" autocomplete="username"><input id="sp" class="inp" type="password" placeholder="Kennwort (mind. 8 Zeichen)" autocomplete="new-password"><input id="sp2" class="inp" type="password" placeholder="Kennwort wiederholen" autocomplete="new-password"><button class="btn pri" data-a="setupOk" ${V.busy?'disabled':''}>Admin anlegen</button></div>${msgs()}`}
+  <p class="proto">Kennwort vergessen? Bitte beim Admin melden.</p>`}
 function pwV(){head('Kennwort ändern',bBack('home'));
   return `<div class="list" style="max-width:440px"><input id="po" class="inp" type="password" placeholder="Bisheriges Kennwort" autocomplete="current-password"><input id="pn" class="inp" type="password" placeholder="Neues Kennwort (mind. 8 Zeichen)" autocomplete="new-password"><input id="pn2" class="inp" type="password" placeholder="Neues Kennwort wiederholen" autocomplete="new-password"><button class="btn pri" data-a="pwOk" ${V.busy?'disabled':''}>Kennwort ändern</button></div>${msgs()}`}
 function dbloadV(){head('Aus Datenbank laden',bBack('home'));const L=V.list&&neuZuerst(V.list,x=>localDate(x.datum),x=>x.suffix,x=>x.datum);
@@ -375,6 +372,7 @@ function keepUF(){const g=id=>{const e=document.getElementById(id);return e?e.va
 
 /* ---------- Versionshistorie (neueste zuerst) ---------- */
 const HISTORY=[
+ ['1.28','17.12.2026','Sicherheit',['Die Ersteinrichtung (ersten Admin anlegen) ist abgeschlossen und aus App und Datenbankregeln entfernt: neue Nutzer kann nur noch ein Admin anlegen.']],
  ['1.27','17.12.2026','Export für Admins',['Unter „Spielblock öffnen“: Admins können alle angezeigten (gefilterten) Blöcke als eine JSON-Datei exportieren – im Format der alten App, Dateiname = Suchfilter.']],
  ['1.26','17.12.2026','Hochzeit/Braut, Armut/Reicher, Geber',['Bei 4 oder 5 Spielern ergeben sich Braut und Armut automatisch aus Hochzeit bzw. Reicher und den Parteien (Felder schreibgeschützt); sie ziehen bei Änderungen von Gewinnern/Verlierern mit.','Bei 6 oder 7 Spielern: Bräute nur aus der Partei der Hochzeit.','Gewinner bzw. Verlierer nie mit allen Spielern einer Seite.','Geber in der Spielerzeile in einem weißen, gelb umrandeten Oval.']],
  ['1.25','17.12.2026','Violett, Statistik, Chart, Eingabeprüfung',['Farbschema Violett (Amethyst) statt Hellblau.','Statistik: bei allen Einträgen gewonnen (grün) / verloren (rot), Karlchen, Karlchen verhindert, Fuchs gefangen und Fuchs verloren als eigene Zeilen, Braut neu; Grün/Rot wie im Spielblock eingestellt (auch in der Bilanz).','Chart: kräftige Linienfarben (grün, rot, blau, gelb, orange, violett, pink), fest am Spieler statt an der Platzierung; hellere Achsen.','Gesamtzeile etwas abgesetzt; bei aktivem Filter Zählzeile und Filterauswahl abgesetzt in Grau.','Spiel-Eingabe: übrige Felder erst, wenn Gewinner und Verlierer vollständig sind; Re- und Kontra-Ansage nur aus unterschiedlichen Parteien; in den Feldern nur Mitspieler (beim Speichern geprüft); Hinweise im grauen Kasten.','Grund „geschmissen“ ohne Zusatz.']],
@@ -427,9 +425,9 @@ const close=()=>document.getElementById('dlg').innerHTML='';
 
 /* ---------- Render ---------- */
 function render(){
-  if(!SES&&V.view!=='login'&&V.view!=='setup')V={view:'login',setupNeeded:V.setupNeeded};
+  if(!SES&&V.view!=='login')V={view:'login'};
   const app=document.getElementById('app');
-  app.innerHTML=V.view==='home'?home():V.view==='pick'?pick():V.view==='block'?block():V.view==='game'?editor():V.view==='stats'?stats():V.view==='bilanz'?bilanz():V.view==='groups'?groupsV():V.view==='users'?usersV():V.view==='login'?loginV():V.view==='setup'?setupV():V.view==='pw'?pwV():V.view==='dbload'?dbloadV():V.view==='bulk'?bulkV():V.view==='local'?localV():V.view==='mstats'||V.view==='mbilanz'||V.view==='mchart'?multiV():V.view==='backup'?backupV():V.view==='history'?historyV():V.view==='farbe'?farbeV():chart();
+  app.innerHTML=V.view==='home'?home():V.view==='pick'?pick():V.view==='block'?block():V.view==='game'?editor():V.view==='stats'?stats():V.view==='bilanz'?bilanz():V.view==='groups'?groupsV():V.view==='users'?usersV():V.view==='login'?loginV():V.view==='pw'?pwV():V.view==='dbload'?dbloadV():V.view==='bulk'?bulkV():V.view==='local'?localV():V.view==='mstats'||V.view==='mbilanz'||V.view==='mchart'?multiV():V.view==='backup'?backupV():V.view==='history'?historyV():V.view==='farbe'?farbeV():chart();
   const hd=document.getElementById('hd');if(hd)document.documentElement.style.setProperty('--hdh',hd.offsetHeight+'px');
   if(V.view==='chart'||V.view==='mchart')drawChart();
   if(V.view==='dbload'||V.view==='local')applyFilter();
@@ -606,15 +604,11 @@ const A={
   setKopf(e){setzeKopf(e.dataset.k);darstSenden()},
   setTon(e){setzeTon(e.dataset.t);darstSenden()},
   setGroesse(e){setzeGroesse(e.dataset.g);darstSenden()},
-  toLogin(){V={view:'login',setupNeeded:V.setupNeeded}},
-  toSetup(){V={view:'setup'}},
+  toLogin(){V={view:'login'}},
   login(){const n=val('ln'),p=document.getElementById('lp').value;V.ln=n;V.ok='';
     if(!CLOUD){V.err='Keine Verbindung zur Datenbank. Bitte Internet prüfen.';return}
     if(!n||!p){V.err='Bitte Name und Kennwort eingeben.';return}
     return run(async()=>{const me=profilAnmelden(await CLOUD.login(n,p));SES=me;store(KSES,me);try{D=await CLOUD.directory();store(KDIR,D)}catch(e){}V={view:'home'}})},
-  setupOk(){const n=val('sn'),p=document.getElementById('sp').value,p2=document.getElementById('sp2').value;
-    if(!n){V.err='Bitte Ihren Namen eingeben.';return}if(p.length<8){V.err='Das Kennwort braucht mindestens 8 Zeichen.';return}if(p!==p2){V.err='Die beiden Kennwörter stimmen nicht überein.';return}
-    return run(async()=>{const me=profilAnmelden(await CLOUD.firstAdmin(n,p));SES=me;store(KSES,me);D=await CLOUD.directory();store(KDIR,D);V={view:'groups',ok:'Willkommen! Legen Sie jetzt Ihre Gruppen an.'}})},
   logout(){close();return run(async()=>{if(CLOUD)await CLOUD.logout();SES=null;store(KSES,null);V={view:'login'}})},
   pwOk(){const o=document.getElementById('po').value,n=document.getElementById('pn').value,n2=document.getElementById('pn2').value;
     if(n.length<8){V.err='Das neue Kennwort braucht mindestens 8 Zeichen.';return}if(n!==n2){V.err='Die beiden neuen Kennwörter stimmen nicht überein.';return}if(!CLOUD){V.err='Dafür braucht das Gerät Internet.';return}
@@ -734,7 +728,7 @@ function applyFilter(){const q=(V.q||'').toLowerCase().split(/\s+/).filter(Boole
   const c=document.getElementById('dqn');if(c)c.textContent=n+(q.length?(n===1?' passender':' passende'):'')+(n===1?' Block':' Blöcke');
   const b=document.getElementById('dqall');if(b)b.textContent='Alle laden ('+n+')'}
 document.addEventListener('input',e=>{if(e.target.id==='dq'){V.q=e.target.value;applyFilter()}});
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches?.('input')){const go={ln:'login',lp:'login',sn:'setupOk',sp:'setupOk',sp2:'setupOk',po:'pwOk',pn:'pwOk',pn2:'pwOk',ng:'addGroup'}[e.target.id];if(go){e.preventDefault();const r=A[go]({dataset:{}});if(r!=='keep')render();return}}if((e.key==='Enter'||e.key===' ')&&V.view==='game'){const c=e.target.closest?.('.chip');if(c){V.sel=V.sel===c.dataset.p?null:c.dataset.p;render();e.preventDefault()}const fd=e.target.closest?.('.field');if(fd&&V.sel&&e.target===fd){assign(fd.dataset.f,V.sel);render();e.preventDefault()}}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches?.('input')){const go={ln:'login',lp:'login',po:'pwOk',pn:'pwOk',pn2:'pwOk',ng:'addGroup'}[e.target.id];if(go){e.preventDefault();const r=A[go]({dataset:{}});if(r!=='keep')render();return}}if((e.key==='Enter'||e.key===' ')&&V.view==='game'){const c=e.target.closest?.('.chip');if(c){V.sel=V.sel===c.dataset.p?null:c.dataset.p;render();e.preventDefault()}const fd=e.target.closest?.('.field');if(fd&&V.sel&&e.target===fd){assign(fd.dataset.f,V.sel);render();e.preventDefault()}}});
 
 /* Drag & Drop per Finger/Maus */
 let drag=null;
@@ -749,11 +743,10 @@ document.addEventListener('pointercancel',()=>{if(drag?.gh)drag.gh.remove();drag
 /* Datenbank-Baustein anbinden (lädt im Hintergrund; ohne Internet arbeitet die App mit den gespeicherten Daten weiter) */
 function cloudReady(){CLOUD=window.Cloud;
   CLOUD.onAuth(async u=>{
-    if(!u){if(SES){SES=null;store(KSES,null)}V={view:'login'};render();
-      CLOUD.setupNeeded().then(x=>{V.setupNeeded=x;if(V.view==='login')render()}).catch(()=>{});return}
+    if(!u){if(SES){SES=null;store(KSES,null)}V={view:'login'};render();return}
     try{const me=profilAnmelden(await CLOUD.me());SES=me;store(KSES,me);D=await CLOUD.directory();store(KDIR,D)}
     catch(e){if(e.code==='no-profile'){await CLOUD.logout();return}}
-    if(V.view==='login'||V.view==='setup')V={view:'home'};render()});
+    if(V.view==='login')V={view:'home'};render()});
   render()}
 if(window.Cloud)cloudReady();else window.addEventListener('doko-cloud',cloudReady,{once:true});
 

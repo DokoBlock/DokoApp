@@ -62,16 +62,6 @@ window.Cloud = {
   }),
   logout: wrap(() => signOut(auth)),
 
-  setupNeeded: wrap(async () => !(await getDoc(doc(db, 'config', 'setup'))).exists()),
-  firstAdmin: wrap(async (name, pw) => {
-    const c = await createUserWithEmailAndPassword(auth, mail(name), pw);
-    const b = writeBatch(db);
-    b.set(doc(db, 'users', c.user.uid), { name: name.trim(), groups: [], admin: true });
-    b.set(doc(db, 'config', 'setup'), { done: true, by: c.user.uid, at: new Date().toISOString() });
-    await b.commit();
-    return profile(c.user.uid);
-  }),
-
   directory: wrap(async () => {
     const [u, g] = await Promise.all([getDocs(collection(db, 'users')), getDocs(collection(db, 'groups'))]);
     const users = u.docs.map(d => ({ uid: d.id, name: d.data().name, groups: d.data().groups || [], admin: !!d.data().admin }))

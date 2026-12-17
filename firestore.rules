@@ -19,23 +19,13 @@ service cloud.firestore {
         && d.get('ton', 'kraeftig') in ['kraeftig', 'mittel', 'blass'];
     }
     function inGroup(team){ return hasProfile() && (me().admin == true || team in me().groups); }
-    function setupDone()  { return exists(/databases/$(database)/documents/config/setup); }
-
-    // Markiert, dass die Ersteinrichtung (erster Admin) erledigt ist.
-    match /config/setup {
-      allow read: if true;
-      allow create: if signedIn() && !setupDone()
-                    && getAfter(userDoc()).data.admin == true;
-      allow update, delete: if false;
-    }
 
     // Nutzerprofile: Name, Gruppen, Admin-Kennzeichen. Lesen dürfen alle Angemeldeten
-    // (für die Spielerauswahl), ändern nur Admins. Ausnahme: der allererste Admin.
+    // (für die Spielerauswahl), anlegen/ändern/löschen nur Admins; jeder darf bei sich nur die Darstellung ändern.
+    // Die Ersteinrichtung (erster Admin ohne Admin) ist abgeschlossen und deshalb entfernt.
     match /users/{uid} {
       allow read: if hasProfile();
-      allow create: if isAdmin()
-                    || (signedIn() && request.auth.uid == uid && !setupDone()
-                        && request.resource.data.admin == true);
+      allow create: if isAdmin();
       allow update: if isAdmin()
                     || (signedIn() && request.auth.uid == uid
                         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['darstellung'])
@@ -50,6 +40,7 @@ service cloud.firestore {
     }
 
     // Spielblöcke: lesen dürfen die Mitglieder der Gruppe, hochladen und löschen nur Admins.
+    // Alles andere (z. B. die alte Sammlung „config“) ist gesperrt – Firestore verbietet standardmäßig, was hier nicht erlaubt ist.
     match /blocks/{id} {
       allow read: if inGroup(resource.data.team);
       allow write: if isAdmin();
