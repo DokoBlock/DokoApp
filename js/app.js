@@ -1,5 +1,5 @@
 /* Doppelkopf Block – App (Stand: aus dem Prototyp übernommen, ohne Datenbank) */
-const APP_VERSION='1.26',APP_DATE='17.12.2026';   // bei jeder neuen Version anpassen (und VERSION in sw.js)
+const APP_VERSION='1.27',APP_DATE='17.12.2026';   // bei jeder neuen Version anpassen (und VERSION in sw.js)
 /* Farbschema (pro Gerät): Schlüssel, Name, Verlauf links, Verlauf rechts */
 const FARBEN=[['br','Blau','#1f4fa0','#c0c0c0'],['ho','Violett','#9966cc','#c0c0c0'],['oh','Orange','#e5791e','#c0c0c0'],['rb','Rot','#c8102e','#c0c0c0'],['gruen','Grün','#228b22','#c0c0c0']];
 function farbe(){let k='br';try{k=localStorage.getItem('doko-farbe')||'br'}catch(e){}return FARBEN.some(f=>f[0]===k)?k:'br'}
@@ -153,7 +153,7 @@ function multiV(){const bs=S.blocks.filter(b=>V.ids.includes(b.id)),nm={mstats:'
 function localV(){head('Spielblock öffnen',bBack('home'));
   const bl=neuZuerst(S.blocks,b=>b.date||localDate(b.datum),b=>b.suffix,b=>b.datum);
   return `${bl.length?`<input id="dq" class="inp" placeholder="Suchen, z. B. Backstubb 2025" autocomplete="off" value="${esc(V.q||'')}" style="margin-bottom:8px">
-  <div class="tiles3"><button class="btn" data-a="multi" data-v="mstats">Statistik</button><button class="btn" data-a="multi" data-v="mbilanz">Bilanz</button><button class="btn" data-a="multi" data-v="mchart">Chart</button></div>
+  <div class="tiles3"><button class="btn" data-a="multi" data-v="mstats">Statistik</button><button class="btn" data-a="multi" data-v="mbilanz">Bilanz</button><button class="btn" data-a="multi" data-v="mchart">Chart</button></div>${SES&&SES.admin?'<button class="btn" data-a="exportSel" style="width:100%;margin-top:8px">Export der angezeigten Blöcke (JSON)</button>':''}
   <p class="proto" id="dqn"></p><p class="proto">Einen Block antippen öffnet ihn. Statistik, Bilanz und Chart werten alle Blöcke aus, die gerade angezeigt werden.</p>`:''}${msgs()}
   <div class="list">${bl.length?bl.map(b=>{const t=totals(b);const lead=Object.entries(t).sort((a,c)=>c[1]-a[1])[0];return `<div class="item dbi" data-id="${esc(b.id)}" data-t="${esc((title(b)+' '+b.players.join(' ')+' '+(b.comment||'')).toLowerCase())}"><button class="grow" data-a="open" data-id="${b.id}"><b>${esc(title(b))}${b.closed?' · abgeschlossen':''}</b><small>${b.players.length} Spieler · ${b.games.length} Spiele${lead&&b.games.length?' · vorn: '+esc(lead[0])+' ('+lead[1]+')':''}</small></button><button class="btn" data-a="delBlock" data-id="${b.id}" aria-label="Löschen">Löschen</button></div>`}).join(''):'<div class="empty">Noch keine Spielblöcke auf diesem Gerät. Legen Sie einen neuen an oder laden Sie einen aus der Datenbank.</div>'}</div>`;
 }
@@ -375,6 +375,7 @@ function keepUF(){const g=id=>{const e=document.getElementById(id);return e?e.va
 
 /* ---------- Versionshistorie (neueste zuerst) ---------- */
 const HISTORY=[
+ ['1.27','17.12.2026','Export für Admins',['Unter „Spielblock öffnen“: Admins können alle angezeigten (gefilterten) Blöcke als eine JSON-Datei exportieren – im Format der alten App, Dateiname = Suchfilter.']],
  ['1.26','17.12.2026','Hochzeit/Braut, Armut/Reicher, Geber',['Bei 4 oder 5 Spielern ergeben sich Braut und Armut automatisch aus Hochzeit bzw. Reicher und den Parteien (Felder schreibgeschützt); sie ziehen bei Änderungen von Gewinnern/Verlierern mit.','Bei 6 oder 7 Spielern: Bräute nur aus der Partei der Hochzeit.','Gewinner bzw. Verlierer nie mit allen Spielern einer Seite.','Geber in der Spielerzeile in einem weißen, gelb umrandeten Oval.']],
  ['1.25','17.12.2026','Violett, Statistik, Chart, Eingabeprüfung',['Farbschema Violett (Amethyst) statt Hellblau.','Statistik: bei allen Einträgen gewonnen (grün) / verloren (rot), Karlchen, Karlchen verhindert, Fuchs gefangen und Fuchs verloren als eigene Zeilen, Braut neu; Grün/Rot wie im Spielblock eingestellt (auch in der Bilanz).','Chart: kräftige Linienfarben (grün, rot, blau, gelb, orange, violett, pink), fest am Spieler statt an der Platzierung; hellere Achsen.','Gesamtzeile etwas abgesetzt; bei aktivem Filter Zählzeile und Filterauswahl abgesetzt in Grau.','Spiel-Eingabe: übrige Felder erst, wenn Gewinner und Verlierer vollständig sind; Re- und Kontra-Ansage nur aus unterschiedlichen Parteien; in den Feldern nur Mitspieler (beim Speichern geprüft); Hinweise im grauen Kasten.','Grund „geschmissen“ ohne Zusatz.']],
  ['1.24','16.12.2026','Gesamtzeile in Gold',['Die Gesamtzeile im Spielblock ist jetzt goldfarben, unabhängig vom Farbschema.','Einzelne Spiele lassen sich nicht mehr löschen – sie können weiterhin bearbeitet und verschoben werden.']],
@@ -577,6 +578,13 @@ const A={
   backLocal(){V={view:'local',q:V.q}},
   multi(e){const ids=[...document.querySelectorAll('.dbi:not([hidden])')].map(x=>x.dataset.id);
     if(!ids.length){V.err='Keine Blöcke angezeigt.';return}V={view:e.dataset.v,ids,q:V.q}},
+  exportSel(){if(!(SES&&SES.admin))return;const ids=[...document.querySelectorAll('.dbi:not([hidden])')].map(x=>x.dataset.id);
+    const bs=S.blocks.filter(b=>ids.includes(b.id));if(!bs.length){V.err='Keine Blöcke angezeigt.';return}
+    const out=bs.map(toOld).sort((a,b)=>String(a.datum).localeCompare(String(b.datum)));
+    const q=((document.getElementById('dq')||{}).value||'').trim();
+    const fn=(q?q.replace(/\s+/g,'_').replace(/[^\w.\-äöüÄÖÜß]/g,''):'Alle_Spielbloecke')+'.json';
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(out,null,1)],{type:'application/json'}));a.download=fn;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},5000);
+    V.err='';V.ok=`${out.length} ${out.length===1?'Block':'Blöcke'} exportiert: ${fn}`},
   toBackup(){V={view:'backup'};close()},
   backupGo(){if(!CLOUD){V.err='Dafür braucht das Gerät Internet.';return}
     return run(async()=>{V.prog='Lade die Liste aller Blöcke …';render();
