@@ -1,7 +1,7 @@
 /* Doppelkopf Block – App (Stand: aus dem Prototyp übernommen, ohne Datenbank) */
-const APP_VERSION='1.24',APP_DATE='16.12.2026';   // bei jeder neuen Version anpassen (und VERSION in sw.js)
+const APP_VERSION='1.26',APP_DATE='17.12.2026';   // bei jeder neuen Version anpassen (und VERSION in sw.js)
 /* Farbschema (pro Gerät): Schlüssel, Name, Verlauf links, Verlauf rechts */
-const FARBEN=[['br','Blau','#1f4fa0','#c0c0c0'],['ho','Hellblau','#7ec3ec','#c0c0c0'],['oh','Orange','#e5791e','#c0c0c0'],['rb','Rot','#c8102e','#c0c0c0'],['gruen','Grün','#228b22','#c0c0c0']];
+const FARBEN=[['br','Blau','#1f4fa0','#c0c0c0'],['ho','Violett','#9966cc','#c0c0c0'],['oh','Orange','#e5791e','#c0c0c0'],['rb','Rot','#c8102e','#c0c0c0'],['gruen','Grün','#228b22','#c0c0c0']];
 function farbe(){let k='br';try{k=localStorage.getItem('doko-farbe')||'br'}catch(e){}return FARBEN.some(f=>f[0]===k)?k:'br'}
 function setzeFarbe(k){document.documentElement.dataset.farbe=k;try{localStorage.setItem('doko-farbe',k)}catch(e){}
   const f=FARBEN.find(x=>x[0]===k),m=document.querySelector('meta[name=theme-color]');if(f&&m)m.content=f[2]}
@@ -39,7 +39,7 @@ function darstSenden(){try{localStorage.setItem(KDOFFEN,'1')}catch(e){}clearTime
 function profilAnmelden(me){const d=me&&me.darstellung;const ses=me&&{uid:me.uid,name:me.name,groups:me.groups,admin:me.admin};let offen=false;try{offen=localStorage.getItem(KDOFFEN)==='1'}catch(e){}
   if(d&&!offen)wendeDarstAn(d);else if(me)setTimeout(darstSenden,0);return ses}
 const F={win:'Gewinner',lose:'Verlierer',ansRe:'Ansage Re',ansKo:'Ansage Kontra',hochzeit:'Hochzeit',braut:'Bräute',reicher:'Reicher',armut:'Armut',karl:'Karlchen',karlX:'Karlchen verhindert',fuchs:'Fuchs',fuchsX:'Fuchs verloren',dk:'Doppelkopf',schwein:'Schweine'};
-const FX={vergeben:'vergeben',armutNA:'Armut nicht angenommen',geschmissen:'geschmissen (5 Neunen)',verworfen:'verworfen'};
+const FX={vergeben:'vergeben',armutNA:'Armut nicht angenommen',geschmissen:'geschmissen',verworfen:'verworfen'};
 const FILTERS={'':'– kein Filter –',ansage:'Ansage',armut:'Armut',bock:'Bockspiele',braut:'Braut',dk:'Doppelkopf',fuchs:'Fuchs gefangen',fuchsX:'Fuchs verloren',hochzeit:'Hochzeit',karl:'Karlchen',karlX:'Karlchen verhindert',kontra:'Kontrasiege',reicher:'Reicher',schwein:'Schweine',solo:'Solospiele',zwei:'Zweistellig'};
 const ic={menu:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',back:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',lock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>'};
 const cards='<svg viewBox="0 0 196 196" role="img" aria-label="Zwei Kreuz-Damen"><defs><g id="kc"><circle cx="0" cy="-4.4" r="4.2"/><circle cx="-4.5" cy="1.7" r="4.2"/><circle cx="4.5" cy="1.7" r="4.2"/><path d="M-1.5 1L-3.8 9H3.8L1.5 1Z"/></g><clipPath id="qf"><rect x="17" y="9" width="66" height="122" rx="3"/></clipPath><g id="qn"><rect x="17" y="9" width="66" height="122" fill="#fbf5e9"/><path d="M33 52C27 64 27 88 22 100L30 100C33 84 35 66 41 56Z" fill="#fff" opacity=".9"/><path d="M67 52C73 64 73 88 78 100L70 100C67 84 65 66 59 56Z" fill="#fff" opacity=".9"/><path d="M12 131C14 106 29 93 50 93C71 93 86 106 88 131Z" fill="#c8102e"/><path d="M12 131C14 106 29 93 50 93C71 93 86 106 88 131" fill="none" stroke="#8e0c21" stroke-width="1"/><path d="M41 97H59L54 131H46Z" fill="#e2b33c" stroke="#9c7a17" stroke-width=".7"/><g transform="translate(50 112) scale(.55)" fill="#14201a"><use href="#kc"/></g><circle cx="50" cy="123" r="1.4" fill="#c8102e"/><circle cx="50" cy="102" r="1.4" fill="#c8102e"/><path d="M24 98Q30 105 36 99Q43 106 50 100Q57 106 64 99Q70 105 76 98L71 92Q50 86 29 92Z" fill="#fff" stroke="#d8cdb8" stroke-width=".7"/><path d="M45 76H55V92Q50 95 45 92Z" fill="#f2d2b6"/><path d="M43 87Q50 94 57 87" fill="none" stroke="#d4a72c" stroke-width="1.6"/><circle cx="50" cy="91.5" r="1.9" fill="#c8102e" stroke="#d4a72c" stroke-width=".8"/><circle cx="37.5" cy="69" r="6.2" fill="#4a2a1a"/><circle cx="62.5" cy="69" r="6.2" fill="#4a2a1a"/><path d="M34 67Q37.5 64 41 68M59 68Q62.5 64 66 67" fill="none" stroke="#7a4a2c" stroke-width="1"/><ellipse cx="50" cy="66" rx="10.5" ry="12.5" fill="#f2d2b6"/><path d="M39 64C38 50 62 50 61 64C60 58 56 54 50 54C44 54 40 58 39 64Z" fill="#4a2a1a"/><path d="M43.6 62.2Q45.5 61 47.4 62.2M52.6 62.2Q54.5 61 56.4 62.2" fill="none" stroke="#4a2a1a" stroke-width=".8"/><ellipse cx="45.5" cy="65.3" rx="1.7" ry="1.1" fill="#24406e"/><ellipse cx="54.5" cy="65.3" rx="1.7" ry="1.1" fill="#24406e"/><path d="M50 66.5Q48.8 70.5 51 71" fill="none" stroke="#c4937a" stroke-width=".8"/><circle cx="44" cy="70.5" r="2.2" fill="#e8a29a" opacity=".55"/><circle cx="56" cy="70.5" r="2.2" fill="#e8a29a" opacity=".55"/><path d="M47 74Q50 76.2 53 74Q50 72.8 47 74Z" fill="#c8102e"/><path d="M38 53L39.5 40L45 47L50 36L55 47L60.5 40L62 53Z" fill="#e2b33c" stroke="#9c7a17" stroke-width=".8"/><rect x="38" y="49.5" width="24" height="4" rx="1" fill="#d4a72c" stroke="#9c7a17" stroke-width=".6"/><circle cx="39.5" cy="40" r="1.5" fill="#f3d36b"/><circle cx="50" cy="36" r="1.7" fill="#f3d36b"/><circle cx="60.5" cy="40" r="1.5" fill="#f3d36b"/><circle cx="50" cy="45" r="1.7" fill="#c8102e"/><circle cx="44" cy="51.5" r="1.1" fill="#1f4fa0"/><circle cx="50" cy="51.5" r="1.1" fill="#c8102e"/><circle cx="56" cy="51.5" r="1.1" fill="#1f4fa0"/><path d="M33 110L38 82" stroke="#2e7d32" stroke-width="1.4"/><path d="M35.5 96Q30 92 29 96Q32 99 35.5 96Z" fill="#3c9a43"/><path d="M36.6 90Q42 87 43 90Q40 93 36.6 90Z" fill="#3c9a43"/><circle cx="38.4" cy="79.2" r="4.6" fill="#c8102e"/><path d="M38.4 77.4a1.8 1.8 0 1 1-1.8 1.8a3.2 3.2 0 1 0 3.2-3.2" fill="none" stroke="#8e0c21" stroke-width=".8"/><ellipse cx="32" cy="110" rx="5" ry="3.6" fill="#f2d2b6" transform="rotate(-25 32 110)"/><path d="M22 118Q26 108 32 110" fill="none" stroke="#f6e6c8" stroke-width="4"/></g><g id="cd"><rect x="0" y="0" width="100" height="140" rx="8" fill="#fff" stroke="#0a3628" stroke-width="1.2"/><g clip-path="url(#qf)"><rect x="17" y="9" width="66" height="122" fill="#fbf5e9"/><use href="#qn" transform="translate(50 131) scale(1.14) translate(-50 -131)"/></g><rect x="17" y="9" width="66" height="122" rx="3" fill="none" stroke="#14201a" stroke-width=".7"/><text x="3.6" y="22" font-size="16" font-weight="700" fill="#14201a" font-family="Georgia,serif">D</text><g transform="translate(9 32) scale(.62)" fill="#14201a"><use href="#kc"/></g><g transform="rotate(180 50 70)"><text x="3.6" y="22" font-size="16" font-weight="700" fill="#14201a" font-family="Georgia,serif">D</text><g transform="translate(9 32) scale(.62)" fill="#14201a"><use href="#kc"/></g></g></g></defs><g transform="translate(26 34) rotate(-13 50 70)"><rect x="4" y="5" width="100" height="140" rx="8" fill="#000" opacity=".22"/><use href="#cd"/></g><g transform="translate(76 24) rotate(9 50 70)"><rect x="4" y="5" width="100" height="140" rx="8" fill="#000" opacity=".25"/><use href="#cd"/></g></svg>';
@@ -183,10 +183,10 @@ function block(){
     const hit=f&&match(g,f),w=hit?wer(g,f):[];if(hit){cntG++;w.forEach(n=>{if(n in cnt)cnt[n]++})}
     return `<tr class="${g.failed?'x':''}" data-a="editGame" data-i="${i}">${b.players.map(n=>{let c=g.failed?(n===cause?'c':'o'):g.fields.win.includes(n)?'w':g.fields.lose.includes(n)?'l':'o';return `<td class="${c}${w.includes(n)?' fh':''}">${run[n]}</td>`}).join('')}<td class="n"><span class="nb${hit?' fh':''}">${i+1}</span></td></tr>`}).join('');
   return `${b.comment?`<div class="cmt">${esc(b.comment)}</div>`:''}
-  <div class="tw stick"><table class="blk"><thead><tr>${b.players.map((n,i)=>`<th class="${!b.closed&&geberOn(b)&&i===dealerAt(b,b.games.length)?'dl':''}" ${!b.closed&&geberOn(b)?`data-a="setDealer" data-n="${esc(n)}" role="button" tabindex="0" style="cursor:pointer"`:''}>${esc(n)}</th>`).join('')}<th>#</th></tr></thead><tbody>${rows}</tbody>
+  <div class="tw stick"><table class="blk"><thead><tr>${b.players.map((n,i)=>`<th class="${!b.closed&&geberOn(b)&&i===dealerAt(b,b.games.length)?'dl':''}" ${!b.closed&&geberOn(b)?`data-a="setDealer" data-n="${esc(n)}" role="button" tabindex="0" style="cursor:pointer"`:''}><span class="nm">${esc(n)}</span></th>`).join('')}<th>#</th></tr></thead><tbody>${rows}</tbody>
   ${b.games.length?`<tfoot><tr>${b.players.map(n=>`<td>${run[n]}${showEuro(b)?`<small>${euro(run[n])} €</small>`:''}</td>`).join('')}<td></td></tr>${f?`<tr class="fz">${b.players.map(n=>`<td>${cnt[n]}</td>`).join('')}<td class="n">${cntG}</td></tr>`:''}</tfoot>`:''}</table>
   ${b.games.length?'':'<div class="empty">Noch kein Spiel. Mit + geht es los.</div>'}</div>
-  <div class="bar fb">${da.length?`<select id="flt" class="sel" data-ch="flt" aria-label="Filter">${[['',f?'– kein Filter –':'Filter …'],...da.map(k=>[k,FILTERS[k]])].map(([k,v])=>`<option value="${k}" ${k===f?'selected':''}>${v}</option>`).join('')}</select>`:'<span></span>'}<button class="ib info" data-a="blockInfo" aria-label="Hinweise zum Spielzettel">i</button></div>`;
+  <div class="bar fb${f?' aktiv':''}">${da.length?`<select id="flt" class="sel" data-ch="flt" aria-label="Filter">${[['',f?'– kein Filter –':'Filter …'],...da.map(k=>[k,FILTERS[k]])].map(([k,v])=>`<option value="${k}" ${k===f?'selected':''}>${v}</option>`).join('')}</select>`:'<span></span>'}<button class="ib info" data-a="blockInfo" aria-label="Hinweise zum Spielzettel">i</button></div>`;
 }
 
 /* ---------- Spiel-Eingabe ---------- */
@@ -198,17 +198,17 @@ function editor(){
   const six=tsz(b)===6;
   const keys=Object.keys(g.failed?FX:F).filter(k=>!(six&&(k==='armut'||k==='reicher'||k==='armutAbg'||k==='armutNA')));
   const lab=k=>k==='braut'?(six?'Bräute (max. 2)':'Braut'):(g.failed?FX:F)[k];
-  const fld=k=>`<div class="field ${k==='win'||k==='lose'?'big '+k:''} ${locked(k,g.fields)?'lock':''}" data-f="${k}" role="button" tabindex="0"><span class="lb">${lab(k)}${lim(k)===1&&k!=='braut'?' · 1':(k==='fuchs'||k==='fuchsX')?' · max. '+lim(k):''}${locked(k,g.fields)?` <i>(${why(k,g.fields)})</i>`:''}</span><span class="tags">${g.fields[k].map(x=>`<button class="tag${g.failed?'':g.fields.win.includes(x)?' tw':g.fields.lose.includes(x)?' tl':''}" data-a="untag" data-f="${k}" data-n="${esc(x)}" aria-label="${esc(x)} entfernen">${esc(x)}</button>`).join('')}</span></div>`;
+  const fld=k=>`<div class="field ${k==='win'||k==='lose'?'big '+k:''} ${why(k,g.fields)==='automatisch'?'auto':locked(k,g.fields)?'lock':''}" data-f="${k}" role="button" tabindex="0"><span class="lb">${lab(k)}${lim(k)===1&&k!=='braut'?' · 1':(k==='fuchs'||k==='fuchsX')?' · max. '+lim(k):''}${locked(k,g.fields)&&why(k,g.fields)!=='erst Gewinner/Verlierer'?` <i>(${why(k,g.fields)})</i>`:''}</span><span class="tags">${g.fields[k].map(x=>`<button class="tag${g.failed?'':g.fields.win.includes(x)?' tw':g.fields.lose.includes(x)?' tl':''}" data-a="untag" data-f="${k}" data-n="${esc(x)}" aria-label="${esc(x)} entfernen">${esc(x)}</button>`).join('')}</span></div>`;
   const p=pts(g);
   return `${ro?'<p class="ro-hint">Der Block ist abgeschlossen. Sie können das Spiel ansehen, aber nicht ändern.</p>':''}<div class="${ro?'ro':''}"><div class="top">
    <div class="val"><button data-a="val" data-d="-1" aria-label="weniger">−</button><span class="num" aria-live="polite">${g.value}</span><button data-a="val" data-d="1" aria-label="mehr">+</button></div>
    <div class="seg"><button class="${g.reWon?'on':''}" data-a="re" data-v="1">Re</button><button class="${g.reWon?'':'on'}" data-a="re" data-v="0">Kontra</button></div>
    <div class="tg"><button class="${g.bock?'on':''}" data-a="bock">Bockspiel</button><button class="${g.failed?'on':''}" data-a="failed">Spiel kam nicht zustande</button></div>
   </div>
-  <div class="dealer"><span>${geberOn(b)?`Geber: <b>${esc(dealer)}</b>${active.length<b.players.length?' (setzt aus)':''} · `:''}${!g.failed&&Object.keys(p).length&&g.value?b.players.filter(x=>x in p).map(x=>`<span class="pk ${p[x]>0?'p':p[x]<0?'m':''}">${esc(x)} ${p[x]>0?'+':''}${p[x]}</span>`).join(' '):`Spielwert ${g.value}${g.bock?' (Bock, schon verdoppelt)':''} · ${g.reWon?'Re':'Kontra'} gewinnt`}</span><button class="ib-i" data-a="editInfo" aria-label="Hinweise zur Eingabe">i</button></div>
+  ${V.err?`<p class="err ed">${esc(V.err)}</p>`:''}<div class="dealer"><span>${geberOn(b)?`Geber: <b>${esc(dealer)}</b>${active.length<b.players.length?' (setzt aus)':''} · `:''}${!g.failed&&Object.keys(p).length&&g.value?b.players.filter(x=>x in p).map(x=>`<span class="pk ${p[x]>0?'p':p[x]<0?'m':''}">${esc(x)} ${p[x]>0?'+':''}${p[x]}</span>`).join(' '):`Spielwert ${g.value}${g.bock?' (Bock, schon verdoppelt)':''} · ${g.reWon?'Re':'Kontra'} gewinnt`}</span><button class="ib-i" data-a="editInfo" aria-label="Hinweise zur Eingabe">i</button></div>
   <div class="chips" style="--cc:${b.players.length<=5?b.players.length:b.players.length===6?3:4}">${b.players.map(x=>`<span class="chip ${V.sel===x?'sel':''} ${active.includes(x)?'':'out'}" data-p="${esc(x)}" tabindex="0" role="button">${esc(x)}</span>`).join('')}</div>
   <div class="fields">${keys.map(k=>(k==='karl'?'<div class="sep" aria-hidden="true"></div>':'')+fld(k)).join('')}</div>
-  </div>${V.err?`<p class="err">${esc(V.err)}</p>`:''}
+  </div>
   <div class="foot">${ro?'<button class="btn pri" data-a="toBlock">Zurück zum Block</button>':V.gi>0?`<button class="btn" data-a="moveUp" aria-label="Eine Position nach vorn, wird Spiel ${V.gi}">↑ Nach vorn</button>`:''}${ro?'':'<button class="btn" data-a="toBlock">Abbrechen</button><button class="btn pri" data-a="saveGame">Speichern</button>'}</div>`;
 }
 
@@ -238,13 +238,15 @@ function statsOf(bs,label){bs=chrono(bs);const multi=bs.length>1;
     if(g.bock)o.bk++;
     o.cur=won?(o.cur>0?o.cur+1:1):(o.cur<0?o.cur-1:-1);o.ser=Math.max(o.ser,o.cur);o.serL=Math.max(o.serL,-o.cur);
     if(p[n]>0)o.pp+=p[n];else if(p[n]<0)o.pm-=p[n];});
-    const c=(k,f)=>g.fields[f].forEach(n=>{if(s[n])s[n][k]++});
-    c('aR','ansRe');c('aK','ansKo');c('hz','hochzeit');c('ar','armut');c('re','reicher');c('sc','schwein');c('ka','karl');c('kaX','karlX');c('fu','fuchs');c('fuX','fuchsX');c('dk','dk');
+    const c=(k,f)=>g.fields[f].forEach(n=>{if(s[n]){const w=g.fields.win.includes(n);s[n][k]=(s[n][k]||0)+1;s[n][k+(w?'W':'L')]=(s[n][k+(w?'W':'L')]||0)+1}});
+    c('aR','ansRe');c('aK','ansKo');c('hz','hochzeit');c('br','braut');c('ar','armut');c('re','reicher');c('sc','schwein');c('ka','karl');c('kaX','karlX');c('fu','fuchs');c('fuX','fuchsX');c('dk','dk');
+    P.forEach(n=>{if(g.bock&&inGame(g,n))g.fields.win.includes(n)?s[n].bkW=(s[n].bkW||0)+1:s[n].bkL=(s[n].bkL||0)+1});
     tot.sp++;if(g.reWon)tot.rw++;else tot.kw++;if(isSolo(g))tot.sw++;if(g.bock)tot.bk++;})});
   const one=(lab,fn,tv)=>`<tr><td>${lab}</td><td>${tv??''}</td>${P.map(n=>`<td>${fn(s[n],n)}</td>`).join('')}</tr>`;
-  const two=(lab,a,c,tv)=>`<tr><td>${lab}</td><td>${tv??''}</td>${P.map(n=>`<td><span class="pr"><i class="g">${s[n][a]}</i><i class="r">${s[n][c]}</i></span></td>`).join('')}</tr>`;
+  const two=(lab,a,c,tv)=>`<tr><td>${lab}</td><td>${tv??''}</td>${P.map(n=>`<td><span class="pr"><i class="g">${s[n][a]||0}</i><i class="r">${s[n][c]||0}</i></span></td>`).join('')}</tr>`;
+  const wl=(lab,k)=>two(lab,k+'W',k+'L',sum(k));
   const sec=x=>`<tr class="sec"><td colspan="${P.length+2}">${x}</td></tr>`;
-  const sum=k=>P.reduce((a,n)=>a+s[n][k],0);
+  const sum=k=>P.reduce((a,n)=>a+(s[n][k]||0),0);
   return `${multi?`<p class="proto">${bs.length} Blöcke vom ${esc(dshort(bs[0].date))} bis ${esc(dshort(bs[bs.length-1].date))}</p>`:''}<div class="tw"><table class="st"><thead><tr><th>${esc(label)}</th><th>Total</th>${P.map(n=>`<th>${esc(n)}</th>`).join('')}</tr></thead><tbody>
   ${multi?sec('Spieltage')+one('Spieltage',(o,n)=>days[n].size,new Set(bs.map(b=>b.date)).size)+one('Blöcke',(o,n)=>nb[n],bs.length):''}
   ${sec('Spiele')}
@@ -254,7 +256,7 @@ function statsOf(bs,label){bs=chrono(bs);const multi=bs.length>1;
   ${two('… als Kontra','kw','kl',tot.kw)}
   ${two('Solo','sw','sl',tot.sw)}
   ${two('Längste Serie','ser','serL')}
-  ${one('Bockspiele',o=>o.bk,tot.bk)}
+  ${two('Bockspiele','bkW','bkL',tot.bk)}
   ${sec(anyEuro?'Punkte und Kasse':'Punkte')}
   ${two('Plus / Minus','pp','pm')}
   ${one(multi?'Summe':'Endstand',(o,n)=>t[n])}
@@ -262,12 +264,12 @@ function statsOf(bs,label){bs=chrono(bs);const multi=bs.length>1;
   ${multi?one('Ø pro Block',(o,n)=>nb[n]?(t[n]/nb[n]).toFixed(1):'–'):''}
   ${anyEuro?one('Spende',(o,n)=>eur[n]+' €',totEuro+' €'):''}
   ${sec('Ansagen und Sonderpunkte')}
-  ${one('Ansage Re',o=>o.aR,sum('aR'))}${one('Ansage Kontra',o=>o.aK,sum('aK'))}
-  ${one('Hochzeit',o=>o.hz,sum('hz'))}${one('Armut gehabt',o=>o.ar,sum('ar'))}${one('Armut angenommen (Reicher)',o=>o.re,sum('re'))}${one('Schweine',o=>o.sc,sum('sc'))}
-  ${two('Karlchen / verhindert','ka','kaX',sum('ka'))}${two('Fuchs gefangen / verloren','fu','fuX',sum('fu'))}${one('Doppelkopf (40+ bzw. 60+)',o=>o.dk,sum('dk'))}
+  ${wl('Ansage Re','aR')}${wl('Ansage Kontra','aK')}
+  ${wl('Hochzeit','hz')}${wl('Braut','br')}${wl('Armut gehabt','ar')}${wl('Armut angenommen (Reicher)','re')}${wl('Schweine','sc')}
+  ${wl('Karlchen','ka')}${wl('Karlchen verhindert','kaX')}${wl('Fuchs gefangen','fu')}${wl('Fuchs verloren','fuX')}${wl('Doppelkopf (40+ bzw. 60+)','dk')}
   ${sec('Spiel kam nicht zustande')}
-  ${one('Geschmissen (5 Neunen)',o=>o.ge,sum('ge'))}${one('Armut nicht angenommen',o=>o.an,sum('an'))}${one('Vergeben',o=>o.vg,sum('vg'))}${one('Verworfen',o=>o.vw,sum('vw'))}
-  </tbody></table></div><p class="proto">Grün = Sieg bzw. gefangen, rot = Niederlage bzw. verloren.${multi?' Die Spende wird je Block berechnet und dann addiert, nur für Gruppen mit eingeschalteter Spende. Die längste Serie läuft über die Blöcke hinweg.':''}</p>`;
+  ${one('Geschmissen',o=>o.ge,sum('ge'))}${one('Armut nicht angenommen',o=>o.an,sum('an'))}${one('Vergeben',o=>o.vg,sum('vg'))}${one('Verworfen',o=>o.vw,sum('vw'))}
+  </tbody></table></div><p class="proto">Zwei Zahlen: grün = Spiel gewonnen, rot = Spiel verloren (bei Ansagen und Sonderpunkten: das Spiel, in dem es vorkam). Total = Anzahl insgesamt.${multi?' Die Spende wird je Block berechnet und dann addiert, nur für Gruppen mit eingeschalteter Spende. Die längste Serie läuft über die Blöcke hinweg.':''}</p>`;
 }
 
 /* ---------- Bilanz ---------- */
@@ -285,13 +287,16 @@ function bilanzOf(bs){bs=chrono(bs);const P=playersOf(bs);
 }
 
 /* ---------- Chart ---------- */
-const COLS=['#c8102e','#1f6fd1','#0e8a5f','#e08a00','#7b3fe4','#00a3b4','#8a5a2b','#d63fa0','#5b6b00','#0b4f8a','#b0368c','#6d4c41'];
+/* Kräftige Linienfarben: Spieler 1–4 grün, rot, blau, gelb; 5–7 orange, violett, pink; danach weitere */
+const COLS=['#00a83a','#e0101e','#1450e0','#f2c200','#ff7a00','#7a2be2','#ff2d9a','#00a6b8','#7a4a1e','#111111','#8cc800','#b00058'];
 function mchart(bs){
-  return `<p class="proto">${bs.length} Blöcke vom ${esc(dshort(chrono(bs)[0].date))} bis ${esc(dshort(chrono(bs)[bs.length-1].date))}</p><div class="tw" style="padding:10px 6px"><svg id="ch" role="img" aria-label="Punkteverlauf über die Blöcke" style="display:block;width:100%"></svg></div>
+  return `<p class="proto">${bs.length} Blöcke vom ${esc(dshort(chrono(bs)[0].date))} bis ${esc(dshort(chrono(bs)[bs.length-1].date))}</p><div class="tw chart" style="padding:10px 6px"><svg id="ch" role="img" aria-label="Punkteverlauf über die Blöcke" style="display:block;width:100%"></svg></div>
   <p class="proto">Summe der Punkte jeweils am Ende eines Blocks, Block für Block aufaddiert. Wer bei einem Block nicht dabei war, dessen Linie läuft waagerecht weiter.</p>`}
 function chart(){const b=blk();head('Chart',bBack('toBlock'));
-  return `<div class="tw" style="padding:10px 6px"><svg id="ch" role="img" aria-label="Punkteverlauf" style="display:block;width:100%"></svg></div>
+  return `<div class="tw chart" style="padding:10px 6px"><svg id="ch" role="img" aria-label="Punkteverlauf" style="display:block;width:100%"></svg></div>
   <p class="proto">Laufender Punktestand nach jedem Spiel. Spiele, die nicht zustande kamen, und Spiele ohne den Spieler lassen seine Linie waagerecht weiterlaufen.</p>`}
+/* Linienfarbe je Spieler: feste Reihenfolge der Namen im Chart (alphabetisch, Gäste zuletzt) – unabhängig von der Platzierung */
+function farbenFuer(P){const g=n=>/\(G\)$/.test(n)?1:0;const m={};[...P].sort((a,b)=>g(a)-g(b)||a.localeCompare(b,'de')).forEach((n,i)=>m[n]=COLS[i%COLS.length]);return m}
 function drawChart(){const svg=document.getElementById('ch');if(!svg)return;
   let P,ser,xl;
   if(V.view==='mchart'){const bs=chrono(S.blocks.filter(b=>V.ids.includes(b.id)));P=playersOf(bs);ser=P.map(()=>[0]);const run={};P.forEach(x=>run[x]=0);
@@ -309,13 +314,14 @@ function drawChart(){const svg=document.getElementById('ch');if(!svg)return;
   let o='';for(let v=lo;v<=hi+1e-9;v+=st){const y=Y(v);o+=`<line x1="${ml}" x2="${ml+iw}" y1="${y}" y2="${y}" stroke="currentColor" stroke-opacity="${v===0?.55:.12}" stroke-width="${v===0?1.5:1}"/><text x="${ml-6}" y="${y+4}" text-anchor="end" font-size="13" fill="currentColor" fill-opacity=".65">${v}</text>`}
   const xs=Math.max(1,Math.ceil(n/Math.max(1,Math.floor(iw/(V.view==='mchart'?64:34)))));
   for(let i=V.view==='mchart'?1:0;i<=n;i+=xs)o+=`<text x="${X(i)}" y="${H-8}" text-anchor="middle" font-size="13" fill="currentColor" fill-opacity=".65">${esc(xl(i))}</text>`;
-  ser.forEach((s,i)=>{const c=COLS[i%COLS.length];o+=`<polyline fill="none" stroke="${c}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" points="${s.map((v,j)=>X(j)+','+Y(v)).join(' ')}"/>`;
+  const FC=farbenFuer(P);
+  ser.forEach((s,i)=>{const c=FC[P[i]];o+=`<polyline fill="none" stroke="${c}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" points="${s.map((v,j)=>X(j)+','+Y(v)).join(' ')}"/>`;
     if(n<=40)o+=s.map((v,j)=>j?`<circle cx="${X(j)}" cy="${Y(v)}" r="3" fill="${c}"/>`:'').join('')});
   const lab=ser.map((s,i)=>({i,v:s[n],y:Y(s[n])})).sort((a,c)=>a.y-c.y);
   for(let k=1;k<lab.length;k++)if(lab[k].y-lab[k-1].y<17)lab[k].y=lab[k-1].y+17;
   const over=lab.length?lab[lab.length-1].y-(mt+ih):0;if(over>0)lab.forEach(l=>l.y-=over);
-  lab.forEach(l=>{const c=COLS[l.i%COLS.length];o+=`<text x="${ml+iw+8}" y="${l.y+5}" font-size="15" font-weight="700" fill="${c}">${esc(P[l.i])} ${l.v}</text>`});
-  svg.style.color='var(--ink)';svg.innerHTML=o}
+  lab.forEach(l=>{const c=FC[P[l.i]];o+=`<text x="${ml+iw+8}" y="${l.y+5}" font-size="15" font-weight="700" fill="${c}">${esc(P[l.i])} ${l.v}</text>`});
+  svg.innerHTML=o}
 let chRO=null;try{chRO=new ResizeObserver(()=>{if(V.view==='chart'||V.view==='mchart')drawChart()});chRO.observe(document.getElementById('app'))}catch(e){}
 
 /* ---------- Gruppen und Nutzer (Admin) ---------- */
@@ -369,6 +375,8 @@ function keepUF(){const g=id=>{const e=document.getElementById(id);return e?e.va
 
 /* ---------- Versionshistorie (neueste zuerst) ---------- */
 const HISTORY=[
+ ['1.26','17.12.2026','Hochzeit/Braut, Armut/Reicher, Geber',['Bei 4 oder 5 Spielern ergeben sich Braut und Armut automatisch aus Hochzeit bzw. Reicher und den Parteien (Felder schreibgeschützt); sie ziehen bei Änderungen von Gewinnern/Verlierern mit.','Bei 6 oder 7 Spielern: Bräute nur aus der Partei der Hochzeit.','Gewinner bzw. Verlierer nie mit allen Spielern einer Seite.','Geber in der Spielerzeile in einem weißen, gelb umrandeten Oval.']],
+ ['1.25','17.12.2026','Violett, Statistik, Chart, Eingabeprüfung',['Farbschema Violett (Amethyst) statt Hellblau.','Statistik: bei allen Einträgen gewonnen (grün) / verloren (rot), Karlchen, Karlchen verhindert, Fuchs gefangen und Fuchs verloren als eigene Zeilen, Braut neu; Grün/Rot wie im Spielblock eingestellt (auch in der Bilanz).','Chart: kräftige Linienfarben (grün, rot, blau, gelb, orange, violett, pink), fest am Spieler statt an der Platzierung; hellere Achsen.','Gesamtzeile etwas abgesetzt; bei aktivem Filter Zählzeile und Filterauswahl abgesetzt in Grau.','Spiel-Eingabe: übrige Felder erst, wenn Gewinner und Verlierer vollständig sind; Re- und Kontra-Ansage nur aus unterschiedlichen Parteien; in den Feldern nur Mitspieler (beim Speichern geprüft); Hinweise im grauen Kasten.','Grund „geschmissen“ ohne Zusatz.']],
  ['1.24','16.12.2026','Gesamtzeile in Gold',['Die Gesamtzeile im Spielblock ist jetzt goldfarben, unabhängig vom Farbschema.','Einzelne Spiele lassen sich nicht mehr löschen – sie können weiterhin bearbeitet und verschoben werden.']],
  ['1.23','15.12.2026','Spiel-Eingabe besser lesbar',['Zielfelder hellgrau, auch in der dunklen Darstellung gut vom Hintergrund abgesetzt.','Eingetragene Spieler in allen Feldern in der Farbe ihrer Partei (Gewinner grün, Verlierer rot).','Hinweise zur Eingabe über den i-Knopf jetzt auf allen Bildschirmen; der Text unter den Spielern entfällt.','Sitzreihenfolge: beim ersten Spieler kein Pfeil nach vorn, beim letzten kein Pfeil nach hinten.']],
  ['1.22','15.12.2026','Spiel-Eingabe für Handys, Sortierung',['Auf Handys (bis 600 px Breite) kompakte Spiel-Eingabe: Bockspiel und „nicht zustande“ neben Re/Kontra, Spieler in höchstens zwei Reihen, niedrigere Felder; Hinweise über den i-Knopf.','Die Infozeile zeigt die Punkte jedes Spielers, sobald Spielwert, Gewinner und Verlierer eingetragen sind; die Zeile unter den Feldern entfällt.','„Spiel kam nicht zustande“ setzt Spielwert, Bockspiel und alle Felder zurück.','Gesamtzeile im Spielblock erst ab dem ersten Spiel.','Blocklisten (Gerät und Datenbank): neueste Blöcke oben, nach dem Datum des Blocks.']],
@@ -438,18 +446,37 @@ const geberOn=b=>true;
 const EXCL={win:'lose',lose:'win',ansRe:'ansKo',ansKo:'ansRe',hochzeit:'braut',braut:'hochzeit',armut:'reicher',reicher:'armut'};
 const lim=k=>({ansRe:1,ansKo:1,hochzeit:1,armut:1,reicher:1,karl:1,karlX:1,schwein:1,braut:tsz(blk())===6?2:1,fuchs:tsz(blk())===6?3:2,fuchsX:tsz(blk())===6?3:2})[k];
 const NEED={braut:'hochzeit',armut:'reicher'};
+/* 4er-Tisch (4 oder 5 Spieler): Hochzeit↔Braut und Reicher↔Armut sind Partner derselben Partei – der Partner wird automatisch eingetragen */
+const PAAR={hochzeit:'braut',braut:'hochzeit',reicher:'armut',armut:'reicher'};
+const paarOk=f=>!!(V.g&&!V.g.failed&&tsz(blk())===4&&f.win.length===2&&f.lose.length===2);
+const partnerVon=(f,n)=>{const s=f.win.includes(n)?f.win:f.lose.includes(n)?f.lose:null;return s&&s.length===2?s.find(x=>x!==n):null};
+function paarErgaenzen(k,n){const f=V.g.fields;if((k!=='hochzeit'&&k!=='reicher')||!paarOk(f))return;const p=partnerVon(f,n);if(p)f[PAAR[k]]=[p]}
+/* Nach Änderung von Gewinnern/Verlierern: Partnerfelder passend nachziehen (Hochzeit bzw. Reicher geben den Ausschlag) */
+function paareNachziehen(){const f=V.g.fields;if(!V.g||V.g.failed||tsz(blk())!==4)return;
+  [['hochzeit','braut'],['reicher','armut']].forEach(([a,b])=>{if(!f[a].length)return;const p=paarOk(f)?partnerVon(f,f[a][0]):null;f[b]=p?[p]:[]})}
 function why(k,f){
+  if(k!=='win'&&k!=='lose'&&V.g&&!V.g.failed&&f===V.g.fields&&f.win.length+f.lose.length<tsz(blk())&&!Object.keys(F).some(j=>j!=='win'&&j!=='lose'&&f[j].length))return 'erst Gewinner/Verlierer';
   if((k==='hochzeit'||k==='braut')&&(f.armut.length||f.reicher.length))return 'nicht mit Armut';
   if((k==='armut'||k==='reicher')&&(f.hochzeit.length||f.braut.length))return 'nicht mit Hochzeit';
   if((k==='fuchs'||k==='fuchsX')&&f.schwein.length)return 'nicht mit Schweinen';
   if(k==='schwein'&&(f.fuchs.length||f.fuchsX.length))return 'nicht mit Fuchs';
+  if((k==='braut'||k==='armut')&&V.g&&f===V.g.fields&&!V.g.failed&&tsz(blk())===4)return 'automatisch';
   if(NEED[k]&&!f[NEED[k]].length)return 'erst '+(k==='braut'?'Hochzeit':'Reicher');
   return ''}
 const locked=(k,f)=>!!why(k,f);
 function assign(k,n){const g=V.g,f=g.fields;if(f[k].includes(n))return;
-  const w=why(k,f);if(w){V.err=/Schwein|Fuchs/.test(w)?'Schweine und Fuchs gibt es nicht im selben Spiel.':w.startsWith('nicht')?'Armut/Reicher und Hochzeit/Braut gibt es nicht im selben Spiel.':k==='braut'?'Erst die Hochzeit eintragen, dann die Braut.':'Erst den Reichen eintragen, dann die Armut.';return}
+  const side=x=>f.win.includes(x)?'w':f.lose.includes(x)?'l':'';
+  if((k==='ansRe'&&f.ansKo.some(x=>x!==n&&side(x)===side(n)))||(k==='ansKo'&&f.ansRe.some(x=>x!==n&&side(x)===side(n)))){V.err='Ansage Re und Ansage Kontra kommen immer aus unterschiedlichen Parteien.';return}
+  /* Bräute (bzw. Armut) nur aus der Partei der Hochzeit (bzw. des Reichen) */
+  if(!g.failed&&(k==='braut'||k==='armut')){const h=f[k==='braut'?'hochzeit':'reicher'][0];
+    if(h&&(n===h||!side(n)||side(n)!==side(h))){V.err=k==='braut'?`Als Braut kommt nur ein Partner von ${h} in Frage (dieselbe Partei).`:`Als Armut kommt nur ein Partner von ${h} in Frage (dieselbe Partei).`;return}}
+  if((k==='win'||k==='lose')&&f[k].filter(x=>x!==n).length>=tsz(blk())-1){V.err=k==='win'?'Nicht alle können gewinnen – mindestens ein Spieler muss bei den Verlierern stehen.':'Nicht alle können verlieren – mindestens ein Spieler muss bei den Gewinnern stehen.';return}
+  const w=why(k,f);if(w==='automatisch'){V.err=(k==='braut'?'Die Braut ergibt sich automatisch: Partner der Hochzeit.':'Die Armut ergibt sich automatisch: Partner des Reichen.');return}
+  if(w==='erst Gewinner/Verlierer'){V.err=`Erst Gewinner und Verlierer vollständig eintragen (${tsz(blk())} Spieler), dann die übrigen Felder.`;return}
+  if(w){V.err=/Schwein|Fuchs/.test(w)?'Schweine und Fuchs gibt es nicht im selben Spiel.':w.startsWith('nicht')?'Armut/Reicher und Hochzeit/Braut gibt es nicht im selben Spiel.':k==='braut'?'Erst die Hochzeit eintragen, dann die Braut.':'Erst den Reichen eintragen, dann die Armut.';return}
   const x=EXCL[k];if(x)f[x]=f[x].filter(y=>y!==n);if(k==='karl')f.karlX=[];if(k==='karlX')f.karl=[];
   f[k].push(n);const m=lim(k);if(m)while(f[k].length>m)f[k].shift();
+  if(k==='win'||k==='lose')paareNachziehen();else paarErgaenzen(k,n);
   V.err=''}
 function openGame(i){const b=blk();V.gi=i;V.g=i==null?G(0,false,true,{}):JSON.parse(JSON.stringify(b.games[i]));V.sel=null;V.err='';V.view='game'}
 /* Fingerabdruck eines Blocks: gleicher Inhalt am gleichen Tag = Duplikat (Block-ID und Uhrzeit zählen nicht) */
@@ -523,15 +550,19 @@ const A={
   re(e){V.g.reWon=e.dataset.v==='1'},
   bock(){V.g.bock=!V.g.bock},
   failed(){const an=!V.g.failed,id=V.g.id;V.g=G(0,false,true,{},{id,failed:an});V.sel=null;V.err=''},
-  untag(e){const k=e.dataset.f,f=V.g.fields;f[k]=f[k].filter(x=>x!==e.dataset.n);for(const d in NEED)if(locked(d,f))f[d]=[]},
+  untag(e){const k=e.dataset.f,f=V.g.fields;if(why(k,f)==='automatisch')return;f[k]=f[k].filter(x=>x!==e.dataset.n);if(k==='win'||k==='lose')paareNachziehen();if(tsz(blk())===4&&!V.g.failed){if(k==='hochzeit')f.braut=[];if(k==='reicher')f.armut=[]}for(const d in NEED)if(locked(d,f))f[d]=[]},
   saveGame(){const g=V.g,b=blk();if(b.closed)return;
     if(g.failed){if(!Object.keys(FX).some(k=>g.fields[k].length)){V.err='Bitte den Verursacher in ein Feld legen.';return}g.value=0}
     else{if(!g.fields.win.length||!g.fields.lose.length){V.err='Gewinner und Verlierer fehlen noch.';return}
       if(g.bock&&Math.abs(g.value)%2){V.err='Ein Bockspiel braucht einen geraden Spielwert.';return}
       const n=g.fields.win.length+g.fields.lose.length;if(n<4){V.err='Es müssen mindestens 4 Spieler beteiligt sein.';return}
+      if(g.fields.win.length>=tsz(b)||g.fields.lose.length>=tsz(b)){V.err='Gewinner und Verlierer: auf beiden Seiten muss mindestens ein Spieler stehen.';return}
       const fx=g.fields;if(fx.fuchs.length&&!fx.fuchsX.length){V.err='Fuchs gefangen: bitte auch eintragen, wer den Fuchs verloren hat.';return}
       if(fx.fuchsX.length&&!fx.fuchs.length){V.err='Fuchs verloren: bitte auch eintragen, wer den Fuchs gefangen hat.';return}
       const side=x=>fx.win.includes(x)?'w':fx.lose.includes(x)?'l':'';
+      const fremd=[...new Set(Object.keys(F).filter(k=>k!=='win'&&k!=='lose').flatMap(k=>fx[k]).filter(x=>!side(x)))];
+      if(fremd.length){V.err=`${fremd.join(', ')} ${fremd.length>1?'haben':'hat'} nicht mitgespielt. In den Feldern dürfen nur Gewinner oder Verlierer stehen.`;return}
+      if(fx.ansRe.length&&fx.ansKo.length&&fx.ansRe.some(r=>fx.ansKo.some(k=>side(r)===side(k)))){V.err='Ansage Re und Ansage Kontra müssen aus unterschiedlichen Parteien kommen.';return}
       if(fx.braut.some(x=>fx.hochzeit.some(h=>side(h)!==side(x)))){V.err='Hochzeit und Braut müssen in derselben Partei sein.';return}
       if(fx.reicher.some(x=>fx.armut.some(a=>side(a)!==side(x)))){V.err='Armut und Reicher müssen in derselben Partei sein.';return}
       if(!fx.fuchs.every(a=>fx.fuchsX.some(c=>side(c)!==side(a)))||!fx.fuchsX.every(c=>fx.fuchs.some(a=>side(a)!==side(c)))){V.err='Fuchs: Zu jedem Fänger gehört ein Verlierer aus der anderen Partei (und umgekehrt).';return}}

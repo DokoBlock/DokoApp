@@ -49,7 +49,9 @@ table.blk{border-collapse:separate;border-spacing:0;width:100%;table-layout:fixe
 .blk td.w{background:var(--win)}.blk td.l{background:var(--lose)}.blk td.o{background:var(--cause);color:#fff}
 .blk td.c{background:var(--off);color:var(--mute)}
 .blk th{overflow:hidden;text-overflow:ellipsis}.blk th:last-child{width:56px}.blk tr.x td.o{color:#fff}
-.blk th.dl{color:#ffd54a;text-shadow:0 1px 2px rgba(0,0,0,.75),0 0 1px rgba(0,0,0,.6)}
+.blk th .nm{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+/* Geber: Name in hellem, gelb umrandetem Oval, dunkle Schrift */
+.blk th.dl .nm{background:#fff;color:#14201a;text-shadow:none!important;border:2px solid #ffd54a;border-radius:999px;padding:0 4px;line-height:1.35;min-width:min(100%,4.2em);text-align:center;box-sizing:border-box}
 .blk tr.x td{position:relative;color:var(--mute)}.blk tr.x td::after{content:'';position:absolute;left:-4px;right:0;top:50%;border-top:2px solid var(--ink);opacity:.6}
 .blk td.n{text-align:center}
 .blk tr{cursor:pointer}
@@ -95,7 +97,7 @@ table.blk{border-collapse:separate;border-spacing:0;width:100%;table-layout:fixe
 .foot .btn{flex:1;max-width:240px;padding:8px 6px}
 @media(max-width:420px){.foot{gap:6px;padding-left:8px;padding-right:8px}.foot .btn{font-size:15px}}
 .ok{color:#2f8a4a;font-weight:600;font-size:14px;text-align:center;margin:8px 0 0}
-.err{color:var(--red);font-weight:600;font-size:14px;text-align:center;margin:8px 0 0}
+.err{background:#d6d9d7;color:#14201a;border:2px solid var(--red);border-radius:10px;padding:8px 12px;font-weight:600;font-size:14px;text-align:center;margin:8px 0 0}
 .prev{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 0;font-family:"Barlow Condensed",sans-serif;font-size:17px}
 .prev span{padding:3px 8px;border-radius:8px;background:var(--off)}
 .prev .p{background:var(--win)}.prev .m{background:var(--lose)}
@@ -108,7 +110,7 @@ table.st{border-collapse:separate;border-spacing:0;width:100%;font-family:"Barlo
 .st td{padding:6px 8px;text-align:center;border-bottom:1px solid var(--line);white-space:nowrap}
 .st tr.sec td{background:var(--bg);font-family:Barlow,sans-serif;font-weight:700;color:var(--ink);font-size:14px;padding-top:12px}
 .pr{display:inline-flex;gap:2px}.pr i{font-style:normal;min-width:26px;padding:1px 5px;border-radius:5px}
-.pr .g{background:var(--win)}.pr .r{background:var(--lose)}
+.pr .g{background:var(--bw);color:var(--bwt)}.pr .r{background:var(--bl);color:var(--blt)}
 .st td.d{background:var(--off)}
 .seat{display:grid;gap:8px}
 .seat .item{min-height:52px}
@@ -158,7 +160,7 @@ textarea.inp{min-height:160px;font:13px/1.4 ui-monospace,monospace}
 html[data-farbe="br"]{--c1:#1f4fa0;--c2:#c8102e;--felt:#1f4fa0;--felt2:#173d7d}
 html[data-farbe="rb"]{--c1:#c8102e;--c2:#1f4fa0;--felt:#b30d29;--felt2:#8f0a20}
 html[data-farbe="oh"]{--c1:#e5791e;--c2:#7ec3ec;--felt:#b85a14;--felt2:#9a4c10}
-html[data-farbe="ho"]{--c1:#7ec3ec;--c2:#e5791e;--felt:#2a7fb8;--felt2:#1f6a9c}
+html[data-farbe="ho"]{--c1:#9966cc;--c2:#c0c0c0;--felt:#7a47b0;--felt2:#653a93}
 html[data-farbe="gruen"]{--c1:#228b22;--c2:#228b22;--felt:#1e7a1e;--felt2:#175e17}
 /* Verlauf: 3/4 Themenfarbe, dann nach Silbergrau */
 header,.login{background:linear-gradient(90deg,var(--c1) 0%,var(--c1) 50%,#c0c0c0 100%)}
@@ -202,7 +204,12 @@ html,body{overflow-x:clip}
 .blk td.fh{box-shadow:inset 0 0 0 3px var(--fl),inset 0 0 0 4px rgba(0,0,0,.45)}
 .nb.fh{box-shadow:inset 0 0 0 3px var(--fl),0 0 0 1.5px rgba(0,0,0,.55)}
 .blk tfoot td{background:#c9a227;color:#14201a}
-.blk tfoot tr.fz td{background:var(--fl);color:#14201a;border-top:1px solid var(--line);font-weight:700}
+/* Gesamtzeile etwas von den Spielen abgesetzt */
+.blk tfoot tr:first-child td{border-top:8px solid var(--paper)}
+.blk tfoot tr.fz td{background:#d6d9d7;color:#14201a;border-top:6px solid var(--paper);font-weight:700}
+/* Aktiver Filter: Auswahl abgesetzt im selben Farbton wie die Zählzeile */
+.bar.fb.aktiv{background:#d6d9d7;border-radius:10px;padding:6px;margin-top:8px}
+.bar.fb.aktiv .ib.info{background:#fff;color:#14201a}
 
 /* Spielblock-Farben: Gewinner, Verlierer, Filtermarkierung */
 :root{--fl:#fff600;--bw:#0bda51;--bwt:#0d2a05;--bl:#c41e3a;--blt:#fff}
@@ -259,3 +266,14 @@ html[data-klein="1"] .dealer .ib-i{width:28px;height:28px;font-size:15px}
 /* Partei auf einen Blick: Gewinner grün, Verlierer rot – in allen Feldern */
 .field .tag.tw{background:#b6f4cb;border-color:#2f8a4a}
 .field .tag.tl{background:#edbcc4;border-color:var(--red)}
+
+/* Chart: Achsen und Beschriftung im Grauton der Eingabefelder */
+.tw.chart{color:light-dark(#3a433e,#d6d9d7)}
+#ch text:not([font-weight]){fill-opacity:1}
+#ch line{stroke-opacity:.35}
+#ch line[stroke-width="1.5"]{stroke-opacity:.85}
+.err.ed{margin:0 0 6px}
+
+/* Automatisch befülltes Feld (Braut/Armut am 4er-Tisch): lesbar, aber nicht bedienbar */
+.field.auto{background:#e9ebea;border-style:solid;cursor:default}
+.field.auto .tag{pointer-events:none}
