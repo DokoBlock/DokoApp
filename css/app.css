@@ -49,7 +49,9 @@ table.blk{border-collapse:separate;border-spacing:0;width:100%;table-layout:fixe
 .blk td.w{background:var(--win)}.blk td.l{background:var(--lose)}.blk td.o{background:var(--cause);color:#fff}
 .blk td.c{background:var(--off);color:var(--mute)}
 .blk th{overflow:hidden;text-overflow:ellipsis}.blk th:last-child{width:56px}.blk tr.x td.o{color:#fff}
-.blk th.dl{color:#ffd54a;text-shadow:0 1px 2px rgba(0,0,0,.75),0 0 1px rgba(0,0,0,.6)}
+.blk th .nm{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+/* Geber: Name in hellem, gelb umrandetem Oval, dunkle Schrift */
+.blk th.dl .nm{background:#fff;color:#14201a;text-shadow:none!important;border:2px solid #ffd54a;border-radius:999px;padding:0 4px;line-height:1.35;min-width:min(100%,4.2em);text-align:center;box-sizing:border-box}
 .blk tr.x td{position:relative;color:var(--mute)}.blk tr.x td::after{content:'';position:absolute;left:-4px;right:0;top:50%;border-top:2px solid var(--ink);opacity:.6}
 .blk td.n{text-align:center}
 .blk tr{cursor:pointer}
@@ -271,3 +273,7 @@ html[data-klein="1"] .dealer .ib-i{width:28px;height:28px;font-size:15px}
 #ch line{stroke-opacity:.35}
 #ch line[stroke-width="1.5"]{stroke-opacity:.85}
 .err.ed{margin:0 0 6px}
+
+/* Automatisch befülltes Feld (Braut/Armut am 4er-Tisch): lesbar, aber nicht bedienbar */
+.field.auto{background:#e9ebea;border-style:solid;cursor:default}
+.field.auto .tag{pointer-events:none}
