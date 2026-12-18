@@ -188,7 +188,7 @@ function block(){
     return `<tr class="${g.failed?'x':''}" data-a="editGame" data-i="${i}">${b.players.map(n=>{let c=g.failed?(n===cause?'c':'o'):g.fields.win.includes(n)?'w':g.fields.lose.includes(n)?'l':'o';return `<td class="${c}${w.includes(n)?' fh':''}">${run[n]}</td>`}).join('')}<td class="n"><span class="nb${hit?' fh':''}">${i+1}</span></td></tr>`}).join('');
   return `${b.comment?`<div class="cmt">${esc(b.comment)}</div>`:''}
   <div class="tw stick"><table class="blk"><thead><tr>${b.players.map((n,i)=>`<th class="${!b.closed&&geberOn(b)&&i===dealerAt(b,b.games.length)?'dl':''}" ${!b.closed&&geberOn(b)?`data-a="setDealer" data-n="${esc(n)}" role="button" tabindex="0" style="cursor:pointer"`:''}><span class="nm">${esc(n)}</span></th>`).join('')}<th>#</th></tr></thead><tbody>${rows}</tbody>
-  ${b.games.length?`<tfoot><tr>${b.players.map(n=>`<td ${showEuro(b)?`data-a="spende" data-n="${esc(n)}" style="cursor:pointer"`:''}>${run[n]}${showEuro(b)?`<small>${extra(b,n)?`${euro(run[n])}+${extra(b,n)} €`:`${euro(run[n])} €`}</small>`:''}</td>`).join('')}<td></td></tr>${f?`<tr class="fz">${b.players.map(n=>`<td>${cnt[n]}</td>`).join('')}<td class="n">${cntG}</td></tr>`:''}</tfoot>`:''}</table>
+  ${b.games.length?`<tfoot><tr>${b.players.map(n=>`<td ${showEuro(b)&&b.closed?`data-a="spende" data-n="${esc(n)}" style="cursor:pointer"`:''}>${run[n]}${showEuro(b)?`<small>${extra(b,n)?`${euro(run[n])}+${extra(b,n)} €`:`${euro(run[n])} €`}</small>`:''}</td>`).join('')}<td></td></tr>${f?`<tr class="fz">${b.players.map(n=>`<td>${cnt[n]}</td>`).join('')}<td class="n">${cntG}</td></tr>`:''}</tfoot>`:''}</table>
   ${b.games.length?'':'<div class="empty">Noch kein Spiel. Mit + geht es los.</div>'}</div>
   <div class="bar fb${f?' aktiv':''}">${da.length?`<select id="flt" class="sel" data-ch="flt" aria-label="Filter">${[['',f?'– kein Filter –':'Filter …'],...da.map(k=>[k,FILTERS[k]])].map(([k,v])=>`<option value="${k}" ${k===f?'selected':''}>${v}</option>`).join('')}</select>`:'<span></span>'}<button class="ib info" data-a="blockInfo" aria-label="Hinweise zum Spielzettel">i</button></div>`;
 }
@@ -426,12 +426,12 @@ function historyV(){head('Versionshistorie',bBack('home'));
 /* ---------- Dialoge ---------- */
 function sheet(html){document.getElementById('dlg').innerHTML=`<div class="ov" data-a="closeDlg"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`}
 const close=()=>document.getElementById('dlg').innerHTML='';
-function spSheet(){const b=blk(),n=V.sp.n,t=b.games.reduce((a,g)=>a+(pts(g)[n]||0),0),e=euro(t),ro=!!b.closed;
+function spSheet(){const b=blk(),n=V.sp.n,t=b.games.reduce((a,g)=>a+(pts(g)[n]||0),0),e=euro(t),ro=false;
   sheet(`<h2>Spende – ${esc(n)}</h2><p>Punktestand ${t} → <b>${e} €</b></p>
   <p style="margin-bottom:6px">Zusätzliche Spende:</p>
   <div class="val" style="justify-content:center;margin:0 auto 12px;width:max-content">${ro?'':'<button data-a="spMinus" aria-label="weniger">−</button>'}<span class="num">${V.sp.v} €</span>${ro?'':'<button data-a="spPlus" aria-label="mehr">+</button>'}</div>
   <p>Gesamt: <b>${e+V.sp.v} €</b>${V.sp.v?` (${e} € + ${V.sp.v} €)`:''}</p>
-  ${ro?'<p class="proto">Der Block ist abgeschlossen, die Spende lässt sich nicht mehr ändern.</p><button class="btn pri" data-a="closeDlg" style="width:100%">OK</button>':'<div class="row"><button class="btn" data-a="closeDlg">Abbrechen</button><button class="btn pri" data-a="spOk">Übernehmen</button></div>'}`)}
+  ${ro?'':'<div class="row"><button class="btn" data-a="closeDlg">Abbrechen</button><button class="btn pri" data-a="spOk">Übernehmen</button></div>'}`)}
 
 /* ---------- Render ---------- */
 function render(){
@@ -578,10 +578,10 @@ const A={
     if(V.gi==null)b.games.push(g);else b.games[V.gi]=g;save();V.view='block'},
   setDealer(e){const b=blk(),n=e.dataset.n,nr=b.games.length+1;
     sheet(`<h2>Geber festlegen</h2><p>Soll <b>${esc(n)}</b> jetzt als Geber markiert werden? Er gibt Spiel ${nr}, danach wandert die Markierung wie gewohnt weiter.</p><div class="row"><button class="btn" data-a="closeDlg">Abbrechen</button><button class="btn pri" data-a="setDealerOk" data-n="${esc(n)}">Ja, als Geber markieren</button></div>`);return 'keep'},
-  spende(e){const b=blk();if(!showEuro(b))return 'keep';V.sp={n:e.dataset.n,v:extra(b,e.dataset.n)};spSheet();return 'keep'},
+  spende(e){const b=blk();if(!showEuro(b)||!b.closed)return 'keep';V.sp={n:e.dataset.n,v:extra(b,e.dataset.n)};spSheet();return 'keep'},
   spPlus(){V.sp.v=Math.min(999,V.sp.v+1);spSheet();return 'keep'},
   spMinus(){V.sp.v=Math.max(0,V.sp.v-1);spSheet();return 'keep'},
-  spOk(){const b=blk(),n=V.sp.n;b.spende=b.spende||{};if(V.sp.v>0)b.spende[n]=V.sp.v;else delete b.spende[n];delete V.sp;save();close()},
+  spOk(){const b=blk(),n=V.sp.n;if(!b.closed)return;b.spende=b.spende||{};if(V.sp.v>0)b.spende[n]=V.sp.v;else delete b.spende[n];delete V.sp;save();close()},
   setDealerOk(e){const b=blk();b.geber=b.geber||{};b.geber[b.games.length]=e.dataset.n;save();close()},
   moveUp(){const b=blk(),i=V.gi;if(!(i>0)||b.closed)return;[b.games[i-1],b.games[i]]=[b.games[i],b.games[i-1]];save();V.gi=i-1;V.err=''},
   toGroups(){V={view:'groups'};close();if(CLOUD)return run(refresh)},
