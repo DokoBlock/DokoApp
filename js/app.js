@@ -217,7 +217,7 @@ function editor(){
 }
 
 /* ---------- Statistik ---------- */
-function stats(){const b=blk();head('Statistik',bBack('toBlock'));return statsOf([b],title(b))}
+function stats(){const b=blk();head('Statistik '+title(b),bBack('toBlock'));return statsOf([b],'')}
 /* Blöcke für die Auswertung: chronologisch */
 const chrono=bs=>[...bs].sort((a,b)=>String(a.datum||a.date).localeCompare(String(b.datum||b.date))||String(a.suffix).localeCompare(String(b.suffix)));
 /* Spieler mehrerer Blöcke: alphabetisch, Gäste (G) danach, ebenfalls alphabetisch */
@@ -267,13 +267,13 @@ function statsOf(bs,label){bs=chrono(bs);const multi=bs.length>1;
   ${one('Ø pro Spiel',(o,n)=>o.sp?(t[n]/o.sp).toFixed(1):'–')}
   ${multi?one('Ø pro Block',(o,n)=>nb[n]?(t[n]/nb[n]).toFixed(1):'–'):''}
   ${anyEuro?one('Spende',(o,n)=>eur[n]+' €',totEuro+' €'):''}
-  ${sec('Ansagen und Sonderpunkte')}
+  ${sec('Ansagen & Sonderpunkte')}
   ${wl('Ansage Re','aR')}${wl('Ansage Kontra','aK')}
-  ${wl('Hochzeit','hz')}${wl('Braut','br')}${wl('Armut gehabt','ar')}${wl('Armut angenommen (Reicher)','re')}${wl('Schweine','sc')}
-  ${wl('Karlchen','ka')}${wl('Karlchen verhindert','kaX')}${wl('Fuchs gefangen','fu')}${wl('Fuchs verloren','fuX')}${wl('Doppelkopf (40+ bzw. 60+)','dk')}
+  ${wl('Hochzeit','hz')}${wl('Braut','br')}${wl('Armut','ar')}${wl('Reicher','re')}${wl('Schweine','sc')}
+  ${wl('Karlchen','ka')}${wl('Karlchen verhindert','kaX')}${wl('Fuchs gefangen','fu')}${wl('Fuchs verloren','fuX')}${wl('Doppelkopf','dk')}
   ${sec('Spiel kam nicht zustande')}
-  ${one('Geschmissen',o=>o.ge,sum('ge'))}${one('Armut nicht angenommen',o=>o.an,sum('an'))}${one('Vergeben',o=>o.vg,sum('vg'))}${one('Verworfen',o=>o.vw,sum('vw'))}
-  </tbody></table></div><p class="proto">Zwei Zahlen: grün = Spiel gewonnen, rot = Spiel verloren (bei Ansagen und Sonderpunkten: das Spiel, in dem es vorkam). Total = Anzahl insgesamt.${multi?' Die Spende wird je Block berechnet und dann addiert, nur für Gruppen mit eingeschalteter Spende. Die längste Serie läuft über die Blöcke hinweg.':''}</p>`;
+  ${one('Geschmissen',o=>o.ge,sum('ge'))}${one('Armut abgelehnt',o=>o.an,sum('an'))}${one('Vergeben',o=>o.vg,sum('vg'))}${one('Verworfen',o=>o.vw,sum('vw'))}
+  </tbody></table></div><p class="proto">Zwei Zahlen: grün = Spiel gewonnen, rot = Spiel verloren (bei Ansagen & Sonderpunkten: das Spiel, in dem es vorkam). Total = Anzahl insgesamt.${multi?' Die Spende wird je Block berechnet und dann addiert, nur für Gruppen mit eingeschalteter Spende. Die längste Serie läuft über die Blöcke hinweg.':''}</p>`;
 }
 
 /* ---------- Bilanz ---------- */
