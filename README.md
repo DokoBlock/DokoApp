@@ -19,8 +19,7 @@ Blöcke liegen zuerst auf dem Gerät und funktionieren ohne Internet. In die Dat
 
 1. **Sicherheitsregeln einspielen:** Firebase-Konsole → Datenbanken und Speicher → Firestore → Reiter „Regeln“. Den Inhalt von [`firestore.rules`](firestore.rules) hineinkopieren und „Veröffentlichen“.
 2. **App veröffentlichen:** GitHub → Settings → Pages → Source „Deploy from a branch“, Branch `main`, Ordner `/ (root)` → Save. Nach ein, zwei Minuten läuft die App unter `https://dokoblock.github.io/dokoapp/`.
-3. **Ersten Admin anlegen:** App öffnen → „Ersteinrichtung starten“ → eigenen Namen und Kennwort (mind. 8 Zeichen) vergeben.
-4. **Gruppen und Nutzer anlegen:** Menü → Gruppen bzw. Nutzer.
+3. **Gruppen und Nutzer anlegen:** als Admin im Menü → Gruppen bzw. Nutzer. (Die Ersteinrichtung des ersten Admins ist abgeschlossen.)
 
 ## Kennwort vergessen
 
@@ -52,7 +51,6 @@ Es gibt bewusst keine Build-Werkzeuge: Die Dateien laufen so, wie sie hier liege
 | `groups/{name}` | Einstellungen der Gruppe (`euro`: Spende anzeigen) |
 | `blocks/{id}` | vollständiger Spielblock im Format der bisherigen App |
 | `blockindex/{id}` | kleine Übersicht je Block für die Liste |
-| `config/setup` | Merker, dass der erste Admin angelegt ist |
 
 Angemeldet wird per Name; intern wird daraus eine feste Kunst-Adresse (`name@<projekt>.firebaseapp.com`), an die nie Post geht.
 
