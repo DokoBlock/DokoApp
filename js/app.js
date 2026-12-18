@@ -85,8 +85,12 @@ const one=a=>a&&a.length?a[0]:'';
 /* Neueste Blöcke zuerst: nach dem Datum des Blocks (dann T1/T2, dann Uhrzeit) absteigend */
 const neuZuerst=(list,dt,sf,iso)=>[...list].sort((a,b)=>(dt(b)+'|'+(sf(b)||'')+'|'+(iso(b)||'')).localeCompare(dt(a)+'|'+(sf(a)||'')+'|'+(iso(a)||'')));
 function localDate(iso){const d=new Date(iso);return isNaN(d)?today():d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+/* Zusätzliche Spende je Spieler: nur ganze Euro ≥ 0 (höchstens 999), nur für Spieler des Blocks */
+function spendeAus(x,spieler){const r={};if(!x||typeof x!=='object'||Array.isArray(x))return r;const P=(Array.isArray(spieler)?spieler:[]).map(String);
+  for(const k of Object.keys(x)){const v=Math.floor(+x[k]);if(P.includes(k)&&v>0&&v<1000)r[k]=v}return r}
+const extra=(b,n)=>(b.spende&&b.spende[n])||0;
 function fromOld(o){
-  return {id:uid(),oldId:o._id||'',datum:o.datum||'',group:str(o.team),date:localDate(o.datum),suffix:str(o.suffix),players:(Array.isArray(o.spieler)?o.spieler:[]).map(String),comment:str(o.comment),closed:!!o.locked,geber:o.geber||undefined,
+  return {id:uid(),oldId:o._id||'',datum:o.datum||'',group:str(o.team),date:localDate(o.datum),suffix:str(o.suffix),players:(Array.isArray(o.spieler)?o.spieler:[]).map(String),comment:str(o.comment),closed:!!o.locked,geber:o.geber||undefined,spende:spendeAus(o.spende,o.spieler),
     games:(o.spiele||[]).map(x=>({id:uid(),value:+x.punkte||0,bock:!!x.bock,reWon:x.partei!=='kontra',failed:!!x.nogame,cause:str(x.nogame_user),
       fields:Object.assign(emptyF(),{win:arr(x.gewinner),lose:arr(x.verlierer),ansRe:arr(x.re),ansKo:arr(x.kontra),hochzeit:arr(x.hochzeit),braut:arr(x.braut),
         reicher:arr(x.reicher),armut:arr(x.armut),karl:arr(x.karlchen),karlX:arr(x.nokarlchen),fuchs:arr(x.fuchs),fuchsX:arr(x.nofuchs),dk:arr(x.doppelkopf),schwein:arr(x.schweine),
@@ -101,7 +105,7 @@ function toOld(b){const F_=k=>k;
     const opt={hochzeit:f.hochzeit,re:f.ansRe,kontra:f.ansKo,karlchen:f.karl,nokarlchen:f.karlX,armut:f.armut,reicher:f.reicher,schweine:f.schwein};
     for(const k in opt)if(opt[k].length)x[k]=one(opt[k]);return x}),
     spieler:b.players.slice(),suffix:b.suffix||'',team:b.group};
-  if(b.oldId)o._id=b.oldId;if(b.comment)o.comment=b.comment;if(b.geber&&Object.keys(b.geber).length)o.geber=b.geber;return o}
+  if(b.oldId)o._id=b.oldId;if(b.comment)o.comment=b.comment;if(b.geber&&Object.keys(b.geber).length)o.geber=b.geber;const sp=spendeAus(b.spende,b.players);if(Object.keys(sp).length)o.spende=sp;return o}
 
 /* ---------- Rechenlogik ---------- */
 function pts(g){
@@ -184,7 +188,7 @@ function block(){
     return `<tr class="${g.failed?'x':''}" data-a="editGame" data-i="${i}">${b.players.map(n=>{let c=g.failed?(n===cause?'c':'o'):g.fields.win.includes(n)?'w':g.fields.lose.includes(n)?'l':'o';return `<td class="${c}${w.includes(n)?' fh':''}">${run[n]}</td>`}).join('')}<td class="n"><span class="nb${hit?' fh':''}">${i+1}</span></td></tr>`}).join('');
   return `${b.comment?`<div class="cmt">${esc(b.comment)}</div>`:''}
   <div class="tw stick"><table class="blk"><thead><tr>${b.players.map((n,i)=>`<th class="${!b.closed&&geberOn(b)&&i===dealerAt(b,b.games.length)?'dl':''}" ${!b.closed&&geberOn(b)?`data-a="setDealer" data-n="${esc(n)}" role="button" tabindex="0" style="cursor:pointer"`:''}><span class="nm">${esc(n)}</span></th>`).join('')}<th>#</th></tr></thead><tbody>${rows}</tbody>
-  ${b.games.length?`<tfoot><tr>${b.players.map(n=>`<td>${run[n]}${showEuro(b)?`<small>${euro(run[n])} €</small>`:''}</td>`).join('')}<td></td></tr>${f?`<tr class="fz">${b.players.map(n=>`<td>${cnt[n]}</td>`).join('')}<td class="n">${cntG}</td></tr>`:''}</tfoot>`:''}</table>
+  ${b.games.length?`<tfoot><tr>${b.players.map(n=>`<td ${showEuro(b)?`data-a="spende" data-n="${esc(n)}" style="cursor:pointer"`:''}>${run[n]}${showEuro(b)?`<small>${extra(b,n)?`${euro(run[n])}+${extra(b,n)} €`:`${euro(run[n])} €`}</small>`:''}</td>`).join('')}<td></td></tr>${f?`<tr class="fz">${b.players.map(n=>`<td>${cnt[n]}</td>`).join('')}<td class="n">${cntG}</td></tr>`:''}</tfoot>`:''}</table>
   ${b.games.length?'':'<div class="empty">Noch kein Spiel. Mit + geht es los.</div>'}</div>
   <div class="bar fb${f?' aktiv':''}">${da.length?`<select id="flt" class="sel" data-ch="flt" aria-label="Filter">${[['',f?'– kein Filter –':'Filter …'],...da.map(k=>[k,FILTERS[k]])].map(([k,v])=>`<option value="${k}" ${k===f?'selected':''}>${v}</option>`).join('')}</select>`:'<span></span>'}<button class="ib info" data-a="blockInfo" aria-label="Hinweise zum Spielzettel">i</button></div>`;
 }
@@ -231,7 +235,7 @@ function statsOf(bs,label){bs=chrono(bs);const multi=bs.length>1;
     b.games.forEach(g=>{if(!g.failed)[...g.fields.win,...g.fields.lose].forEach(n=>played.add(n))});
     played.forEach(n=>{if(n in t){nb[n]++;days[n].add(b.date)}});
     for(const n in bt)if(n in t)t[n]+=bt[n];
-    if(showEuro(b)){anyEuro=true;for(const n in bt)if(n in eur){eur[n]+=euro(bt[n]);totEuro+=euro(bt[n])}}
+    if(showEuro(b)){anyEuro=true;for(const n in bt)if(n in eur){const e=euro(bt[n])+extra(b,n);eur[n]+=e;totEuro+=e}}
   b.games.forEach(g=>{if(g.failed){const c2=(k,f)=>g.fields[f].forEach(n=>{if(s[n])s[n][k]++});c2('ge','geschmissen');c2('an','armutNA');c2('vg','vergeben');c2('vw','verworfen');return}const p=pts(g);P.forEach(n=>{if(!inGame(g,n))return;const o=s[n];o.sp++;const won=g.fields.win.includes(n);
     won?o.w++:o.l++;const re=isRe(g,n);if(re)won?o.rw++:o.rl++;else won?o.kw++:o.kl++;
     if(isSolo(g)&&(g.fields.win.length===1&&g.fields.win[0]===n||g.fields.lose.length===1&&g.fields.lose[0]===n))won?o.sw++:o.sl++;
@@ -422,6 +426,12 @@ function historyV(){head('Versionshistorie',bBack('home'));
 /* ---------- Dialoge ---------- */
 function sheet(html){document.getElementById('dlg').innerHTML=`<div class="ov" data-a="closeDlg"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`}
 const close=()=>document.getElementById('dlg').innerHTML='';
+function spSheet(){const b=blk(),n=V.sp.n,t=b.games.reduce((a,g)=>a+(pts(g)[n]||0),0),e=euro(t),ro=!!b.closed;
+  sheet(`<h2>Spende – ${esc(n)}</h2><p>Punktestand ${t} → <b>${e} €</b></p>
+  <p style="margin-bottom:6px">Zusätzliche Spende:</p>
+  <div class="val" style="justify-content:center;margin:0 auto 12px;width:max-content">${ro?'':'<button data-a="spMinus" aria-label="weniger">−</button>'}<span class="num">${V.sp.v} €</span>${ro?'':'<button data-a="spPlus" aria-label="mehr">+</button>'}</div>
+  <p>Gesamt: <b>${e+V.sp.v} €</b>${V.sp.v?` (${e} € + ${V.sp.v} €)`:''}</p>
+  ${ro?'<p class="proto">Der Block ist abgeschlossen, die Spende lässt sich nicht mehr ändern.</p><button class="btn pri" data-a="closeDlg" style="width:100%">OK</button>':'<div class="row"><button class="btn" data-a="closeDlg">Abbrechen</button><button class="btn pri" data-a="spOk">Übernehmen</button></div>'}`)}
 
 /* ---------- Render ---------- */
 function render(){
@@ -568,6 +578,10 @@ const A={
     if(V.gi==null)b.games.push(g);else b.games[V.gi]=g;save();V.view='block'},
   setDealer(e){const b=blk(),n=e.dataset.n,nr=b.games.length+1;
     sheet(`<h2>Geber festlegen</h2><p>Soll <b>${esc(n)}</b> jetzt als Geber markiert werden? Er gibt Spiel ${nr}, danach wandert die Markierung wie gewohnt weiter.</p><div class="row"><button class="btn" data-a="closeDlg">Abbrechen</button><button class="btn pri" data-a="setDealerOk" data-n="${esc(n)}">Ja, als Geber markieren</button></div>`);return 'keep'},
+  spende(e){const b=blk();if(!showEuro(b))return 'keep';V.sp={n:e.dataset.n,v:extra(b,e.dataset.n)};spSheet();return 'keep'},
+  spPlus(){V.sp.v=Math.min(999,V.sp.v+1);spSheet();return 'keep'},
+  spMinus(){V.sp.v=Math.max(0,V.sp.v-1);spSheet();return 'keep'},
+  spOk(){const b=blk(),n=V.sp.n;b.spende=b.spende||{};if(V.sp.v>0)b.spende[n]=V.sp.v;else delete b.spende[n];delete V.sp;save();close()},
   setDealerOk(e){const b=blk();b.geber=b.geber||{};b.geber[b.games.length]=e.dataset.n;save();close()},
   moveUp(){const b=blk(),i=V.gi;if(!(i>0)||b.closed)return;[b.games[i-1],b.games[i]]=[b.games[i],b.games[i-1]];save();V.gi=i-1;V.err=''},
   toGroups(){V={view:'groups'};close();if(CLOUD)return run(refresh)},
