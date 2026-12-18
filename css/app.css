@@ -279,3 +279,9 @@ html[data-klein="1"] .dealer .ib-i{width:28px;height:28px;font-size:15px}
 .field.auto .tag{pointer-events:none}
 .hist .hk{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--mute);margin:8px 0 2px}
 .hist .hk+ul{margin-top:0}
+
+/* Zustand eines Blocks in der Liste */
+.zst{flex:none;display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;font-size:15px;line-height:1;margin-right:6px}
+.z-offen{background:#d6d9d7;color:#14201a}.z-lokal{background:#ffd98a;color:#4a3200}.z-oben{background:#b6f4cb;color:#0d2a05}
+.zleg .zst{width:22px;height:22px;font-size:12px;margin:0 2px 0 8px;vertical-align:middle}.zleg .zst:first-child{margin-left:0}
+.dbi{align-items:center}

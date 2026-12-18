@@ -1,5 +1,5 @@
 /* Doppelkopf Block – App (Stand: aus dem Prototyp übernommen, ohne Datenbank) */
-const APP_VERSION='1.29',APP_DATE='18.12.2026';   // bei jeder neuen Version anpassen (und VERSION in sw.js)
+const APP_VERSION='1.30',APP_DATE='18.12.2026';   // bei jeder neuen Version anpassen (und VERSION in sw.js)
 /* Farbschema (pro Gerät): Schlüssel, Name, Verlauf links, Verlauf rechts */
 const FARBEN=[['br','Blau','#1f4fa0','#c0c0c0'],['ho','Violett','#9966cc','#c0c0c0'],['oh','Orange','#e5791e','#c0c0c0'],['rb','Rot','#c8102e','#c0c0c0'],['gruen','Grün','#228b22','#c0c0c0']];
 function farbe(){let k='br';try{k=localStorage.getItem('doko-farbe')||'br'}catch(e){}return FARBEN.some(f=>f[0]===k)?k:'br'}
@@ -88,6 +88,15 @@ function localDate(iso){const d=new Date(iso);return isNaN(d)?today():d.getFullY
 /* Zusätzliche Spende je Spieler: nur ganze Euro ≥ 0 (höchstens 999), nur für Spieler des Blocks */
 function spendeAus(x,spieler){const r={};if(!x||typeof x!=='object'||Array.isArray(x))return r;const P=(Array.isArray(spieler)?spieler:[]).map(String);
   for(const k of Object.keys(x)){const v=Math.floor(+x[k]);if(P.includes(k)&&v>0&&v<1000)r[k]=v}return r}
+/* Kurze Prüfsumme des Blockinhalts: b.hoch = Prüfsumme beim letzten Hoch- bzw. Herunterladen */
+let abgeglichen=false;
+async function abgleich(){if(abgeglichen||!CLOUD||!SES)return;const offen=S.blocks.filter(b=>b.closed&&b.oldId&&!b.hoch);if(!offen.length)return;abgeglichen=true;
+  try{const L=await CLOUD.listBlocks(SES),m=new Map(L.map(x=>[x.id,x.fp]));let n=0;
+    for(const b of offen){const fp=m.get(b.oldId);if(fp&&fp===await fingerprint(toOld(b))){b.hoch=sig(b);n++}}
+    if(n){save();if(V.view==='local')render()}}catch(e){abgeglichen=false}}
+function sig(b){const o=toOld(b);delete o._id;const t=canon(o);let h=5381;for(let i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))|0;return (h>>>0).toString(36)+'.'+t.length}
+const zustand=b=>!b.closed?'offen':b.hoch&&b.hoch===sig(b)?'oben':'lokal';
+const STAT={offen:['✎','nicht abgeschlossen'],lokal:['🔒','abgeschlossen, nicht hochgeladen'],oben:['☁','abgeschlossen und hochgeladen']};
 const extra=(b,n)=>(b.spende&&b.spende[n])||0;
 function fromOld(o){
   return {id:uid(),oldId:o._id||'',datum:o.datum||'',group:str(o.team),date:localDate(o.datum),suffix:str(o.suffix),players:(Array.isArray(o.spieler)?o.spieler:[]).map(String),comment:str(o.comment),closed:!!o.locked,geber:o.geber||undefined,spende:spendeAus(o.spende,o.spieler),
@@ -158,8 +167,8 @@ function localV(){head('Spielblock öffnen',bBack('home'));
   const bl=neuZuerst(S.blocks,b=>b.date||localDate(b.datum),b=>b.suffix,b=>b.datum);
   return `${bl.length?`<input id="dq" class="inp" placeholder="Suchen, z. B. Backstubb 2025" autocomplete="off" value="${esc(V.q||'')}" style="margin-bottom:8px">
   <div class="tiles3"><button class="btn" data-a="multi" data-v="mstats">Statistik</button><button class="btn" data-a="multi" data-v="mbilanz">Bilanz</button><button class="btn" data-a="multi" data-v="mchart">Chart</button></div>${SES&&SES.admin?'<button class="btn" data-a="exportSel" style="width:100%;margin-top:8px">Export der angezeigten Blöcke (JSON)</button>':''}
-  <p class="proto" id="dqn"></p><p class="proto">Einen Block antippen öffnet ihn. Statistik, Bilanz und Chart werten alle Blöcke aus, die gerade angezeigt werden.</p>`:''}${msgs()}
-  <div class="list">${bl.length?bl.map(b=>{const t=totals(b);const lead=Object.entries(t).sort((a,c)=>c[1]-a[1])[0];return `<div class="item dbi" data-id="${esc(b.id)}" data-t="${esc((title(b)+' '+b.players.join(' ')+' '+(b.comment||'')).toLowerCase())}"><button class="grow" data-a="open" data-id="${b.id}"><b>${esc(title(b))}${b.closed?' · abgeschlossen':''}</b><small>${b.players.length} Spieler · ${b.games.length} Spiele${lead&&b.games.length?' · vorn: '+esc(lead[0])+' ('+lead[1]+')':''}</small></button><button class="btn" data-a="delBlock" data-id="${b.id}" aria-label="Löschen">Löschen</button></div>`}).join(''):'<div class="empty">Noch keine Spielblöcke auf diesem Gerät. Legen Sie einen neuen an oder laden Sie einen aus der Datenbank.</div>'}</div>`;
+  <p class="proto" id="dqn"></p><p class="proto">Einen Block antippen öffnet ihn. Statistik, Bilanz und Chart werten alle Blöcke aus, die gerade angezeigt werden.</p><p class="proto zleg"><span class="zst z-offen">✎</span> nicht abgeschlossen <span class="zst z-lokal">🔒</span> abgeschlossen, nicht hochgeladen <span class="zst z-oben">☁</span> abgeschlossen und hochgeladen</p>`:''}${msgs()}
+  <div class="list">${bl.length?bl.map(b=>{const t=totals(b);const lead=Object.entries(t).sort((a,c)=>c[1]-a[1])[0];return `<div class="item dbi" data-id="${esc(b.id)}" data-t="${esc((title(b)+' '+b.players.join(' ')+' '+(b.comment||'')).toLowerCase())}"><span class="zst z-${zustand(b)}" title="${STAT[zustand(b)][1]}" aria-label="${STAT[zustand(b)][1]}">${STAT[zustand(b)][0]}</span><button class="grow" data-a="open" data-id="${b.id}"><b>${esc(title(b))}</b><small>${b.players.length} Spieler · ${b.games.length} Spiele${lead&&b.games.length?' · vorn: '+esc(lead[0])+' ('+lead[1]+')':''}</small></button><button class="btn" data-a="delBlock" data-id="${b.id}" aria-label="Löschen">Löschen</button></div>`}).join(''):'<div class="empty">Noch keine Spielblöcke auf diesem Gerät. Legen Sie einen neuen an oder laden Sie einen aus der Datenbank.</div>'}</div>`;
 }
 
 /* ---------- Spielerwahl (neuer Block / Spieler hinzufügen) ---------- */
@@ -377,6 +386,7 @@ function keepUF(){const g=id=>{const e=document.getElementById(id);return e?e.va
 /* ---------- Versionshistorie (neueste zuerst) ---------- */
 /* Versionshistorie: je Eintrag Kategorie F = Funktion, L = Layout, S = Sicherheit (Sicherheit bewusst ohne Details) */
 const HISTORY=[
+ ["1.30", "18.12.2026", "Status der Blöcke", [["F", "„Spielblock öffnen“: Symbol je Block – nicht abgeschlossen, abgeschlossen und nicht hochgeladen, abgeschlossen und hochgeladen."], ["F", "Nur abgeschlossene Blöcke können hochgeladen werden."]]],
  ["1.29", "18.12.2026", "Spenden und Statistik", [["F", "Zusätzliche Spende je Spieler: im abgeschlossenen Block Zelle der Gesamtzeile antippen, Betrag mit + und − wählen."], ["F", "Spendensumme des Blocks in der #-Spalte der Gesamtzeile; Statistik rechnet Zusatzspenden mit ein."], ["L", "Statistik: kürzere Bezeichnungen, Blockname in der Überschrift."]]],
  ["1.28", "17.12.2026", "Sicherheit", [["S", "Sicherheit verbessert."]]],
  ["1.27", "17.12.2026", "Export für Admins", [["F", "Unter „Spielblock öffnen“: Admins exportieren alle angezeigten (gefilterten) Blöcke als eine JSON-Datei; Dateiname = Suchfilter."]]],
@@ -588,7 +598,7 @@ const A={
   moveUp(){const b=blk(),i=V.gi;if(!(i>0)||b.closed)return;[b.games[i-1],b.games[i]]=[b.games[i],b.games[i-1]];save();V.gi=i-1;V.err=''},
   toGroups(){V={view:'groups'};close();if(CLOUD)return run(refresh)},
   toUsers(){V={view:'users',uf:UF0()};close();if(CLOUD)return run(refresh)},
-  toLocal(){V={view:'local',q:''}},
+  toLocal(){V={view:'local',q:''};abgleich()},
   backLocal(){V={view:'local',q:V.q}},
   multi(e){const ids=[...document.querySelectorAll('.dbi:not([hidden])')].map(x=>x.dataset.id);
     if(!ids.length){V.err='Keine Blöcke angezeigt.';return}V={view:e.dataset.v,ids,q:V.q}},
@@ -676,7 +686,7 @@ const A={
   menuBlock(){const b=blk();sheet(`<h2>${esc(title(b))}</h2><div class="menu">
     <button data-a="toBlock">Spielzettel</button><button data-a="toStats">Statistik</button><button data-a="toBilanz">Bilanz</button><button data-a="toChart">Chart</button><hr>
     <button data-a="comment">Kommentar</button><button data-a="addPlayer" ${b.closed?'disabled':''}>Spieler & Sitzplätze</button><button data-a="toggleClose">${b.closed?'Block aufschließen':'Block abschließen'}</button><hr>
-    <button data-a="export">Block exportieren (JSON)</button>${SES&&SES.admin?'<button data-a="upload">In Datenbank hochladen</button>':''}<hr><button data-a="toFarbeBlock">Darstellung</button><button data-a="home">Hauptmenü</button></div>`);return 'keep'},
+    <button data-a="export">Block exportieren (JSON)</button>${SES&&SES.admin?`<button data-a="upload" ${b.closed?'':'disabled'}>In Datenbank hochladen${b.closed?'':' (erst abschließen)'}</button>`:''}<hr><button data-a="toFarbeBlock">Darstellung</button><button data-a="home">Hauptmenü</button></div>`);return 'keep'},
   menuHome(){const a=SES&&SES.admin;sheet(`<h2>Menü</h2><div class="menu">
     ${a?'<button data-a="toGroups">Gruppen (Admin)</button><button data-a="toUsers">Nutzer (Admin)</button><button data-a="toBulk">Alte Blöcke importieren (Admin)</button><button data-a="toBackup">Gesamtexport / Sicherung (Admin)</button><hr>':''}
     <button data-a="toFarbe">Darstellung</button><button data-a="toHistory">Versionshistorie</button><button data-a="toPw">Kennwort ändern</button><hr><button data-a="logout">Abmelden</button></div><p class="proto" style="text-align:center">Version ${typeof APP_VERSION!=='undefined'?APP_VERSION+' vom '+APP_DATE:''} · <a href="#" data-a="reloadApp">neueste Version laden</a></p>`);return 'keep'},
@@ -694,23 +704,23 @@ const A={
       try{o=await CLOUD.getBlock(id)}catch(err){if(err.code!=='not-found')throw err;
         if(SES.admin){await CLOUD.deleteBlock(id);V.list=V.list.filter(x=>x.id!==id);V.ok='Dieser Block existiert nicht mehr in der Datenbank. Der übrig gebliebene Listeneintrag wurde entfernt.';return}
         throw new Error('Dieser Block existiert nicht mehr in der Datenbank.')}
-      const b=fromOld(o);b.oldId=id;const i=S.blocks.findIndex(x=>x.oldId===id);if(i>=0){b.id=S.blocks[i].id;S.blocks[i]=b}else S.blocks.push(b);save();V={view:'block',bid:b.id,filter:''}})},
+      const b=fromOld(o);b.oldId=id;b.hoch=sig(b);const i=S.blocks.findIndex(x=>x.oldId===id);if(i>=0){b.id=S.blocks[i].id;S.blocks[i]=b}else S.blocks.push(b);save();V={view:'block',bid:b.id,filter:''}})},
   loadAll(){const ids=[...document.querySelectorAll('.dbi:not([hidden])')].map(x=>x.dataset.id);
     const todo=ids.filter(id=>!S.blocks.some(b=>b.oldId===id)),skip=ids.length-todo.length;
     if(!todo.length){V.ok='Alle angezeigten Blöcke sind schon auf diesem Gerät.';V.err='';return}
     return run(async()=>{let n=0,bad=0;
       for(let i=0;i<todo.length;i++){V.prog=`Lade Block ${i+1} von ${todo.length} …`;render();
-        try{const b=fromOld(await CLOUD.getBlock(todo[i]));b.oldId=todo[i];S.blocks.push(b);n++;if(n%10===0)save()}catch(e){bad++}}
+        try{const b=fromOld(await CLOUD.getBlock(todo[i]));b.oldId=todo[i];b.hoch=sig(b);S.blocks.push(b);n++;if(n%10===0)save()}catch(e){bad++}}
       save();V.prog='';V.done=`${n} ${n===1?'Block':'Blöcke'} aufs Gerät geladen${skip?', '+skip+' waren schon da':''}${bad?', '+bad+' konnten nicht geladen werden':''}.`},'')},
   dbDel(e){const id=e.dataset.id;
     sheet(`<h2>Aus der Datenbank löschen?</h2><p><b>${esc(e.dataset.t)}</b> wird endgültig aus der Datenbank gelöscht. Eine Kopie auf diesem Gerät bleibt erhalten.</p><div class="row"><button class="btn" data-a="closeDlg">Abbrechen</button><button class="btn red" data-a="dbDelOk" data-id="${esc(id)}">Löschen</button></div>`);return 'keep'},
-  dbDelOk(e){const id=e.dataset.id;close();return run(async()=>{await CLOUD.deleteBlock(id);V.list=V.list.filter(x=>x.id!==id);S.blocks.forEach(b=>{if(b.oldId===id)delete b.oldId});save()},'Block aus der Datenbank gelöscht.')},
-  upload(){if(!SES.admin)return;const b=blk();
+  dbDelOk(e){const id=e.dataset.id;close();return run(async()=>{await CLOUD.deleteBlock(id);V.list=V.list.filter(x=>x.id!==id);S.blocks.forEach(b=>{if(b.oldId===id){delete b.oldId;delete b.hoch}});save()},'Block aus der Datenbank gelöscht.')},
+  upload(){if(!SES.admin)return;const b=blk();if(!b.closed){sheet('<h2>Noch nicht abgeschlossen</h2><p>Nur abgeschlossene Blöcke können hochgeladen werden.</p><button class="btn" data-a="closeDlg">OK</button>');return 'keep'}
     sheet(`<h2>In Datenbank hochladen?</h2><p>${esc(title(b))} mit ${b.games.length} Spielen wird in die Datenbank geladen. Eine dort vorhandene Fassung wird ersetzt.</p><div class="row"><button class="btn" data-a="closeDlg">Abbrechen</button><button class="btn pri" data-a="uploadOk">Hochladen</button></div>`);return 'keep'},
-  uploadOk(){const b=blk(),id=b.oldId||b.id;
+  uploadOk(){const b=blk(),id=b.oldId||b.id;if(!b.closed)return 'keep';
     if(!CLOUD){sheet('<h2>Keine Verbindung</h2><p>Zum Hochladen braucht das Gerät Internet.</p><button class="btn" data-a="closeDlg">OK</button>');return 'keep'}
     sheet('<h2>Lade hoch …</h2><p>Bitte warten.</p>');
-    fingerprint(toOld(b)).then(fp=>CLOUD.uploadBlock(id,toOld(b),SES.name,fp)).then(()=>{b.oldId=id;save();sheet(`<h2>Hochgeladen</h2><p>${esc(title(b))} ist jetzt in der Datenbank.</p><button class="btn pri" data-a="closeDlg">OK</button>`)})
+    fingerprint(toOld(b)).then(fp=>CLOUD.uploadBlock(id,toOld(b),SES.name,fp)).then(()=>{b.oldId=id;b.hoch=sig(b);save();sheet(`<h2>Hochgeladen</h2><p>${esc(title(b))} ist jetzt in der Datenbank.</p><button class="btn pri" data-a="closeDlg">OK</button>`)})
       .catch(e=>sheet(`<h2>Hat nicht geklappt</h2><p>${esc(e.message)}</p><button class="btn" data-a="closeDlg">OK</button>`));return 'keep'},
   toStats(){V.view='stats';close()},toBilanz(){V.view='bilanz';close()},toChart(){V.view='chart';close()},
   toggleClose(){const b=blk();b.closed=!b.closed;save();close();V.view='block'},
