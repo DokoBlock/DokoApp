@@ -1,5 +1,5 @@
 /* Doppelkopf Block – App (Stand: aus dem Prototyp übernommen, ohne Datenbank) */
-const APP_VERSION='1.28',APP_DATE='17.12.2026';   // bei jeder neuen Version anpassen (und VERSION in sw.js)
+const APP_VERSION='1.29',APP_DATE='18.12.2026';   // bei jeder neuen Version anpassen (und VERSION in sw.js)
 /* Farbschema (pro Gerät): Schlüssel, Name, Verlauf links, Verlauf rechts */
 const FARBEN=[['br','Blau','#1f4fa0','#c0c0c0'],['ho','Violett','#9966cc','#c0c0c0'],['oh','Orange','#e5791e','#c0c0c0'],['rb','Rot','#c8102e','#c0c0c0'],['gruen','Grün','#228b22','#c0c0c0']];
 function farbe(){let k='br';try{k=localStorage.getItem('doko-farbe')||'br'}catch(e){}return FARBEN.some(f=>f[0]===k)?k:'br'}
@@ -85,8 +85,12 @@ const one=a=>a&&a.length?a[0]:'';
 /* Neueste Blöcke zuerst: nach dem Datum des Blocks (dann T1/T2, dann Uhrzeit) absteigend */
 const neuZuerst=(list,dt,sf,iso)=>[...list].sort((a,b)=>(dt(b)+'|'+(sf(b)||'')+'|'+(iso(b)||'')).localeCompare(dt(a)+'|'+(sf(a)||'')+'|'+(iso(a)||'')));
 function localDate(iso){const d=new Date(iso);return isNaN(d)?today():d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+/* Zusätzliche Spende je Spieler: nur ganze Euro ≥ 0 (höchstens 999), nur für Spieler des Blocks */
+function spendeAus(x,spieler){const r={};if(!x||typeof x!=='object'||Array.isArray(x))return r;const P=(Array.isArray(spieler)?spieler:[]).map(String);
+  for(const k of Object.keys(x)){const v=Math.floor(+x[k]);if(P.includes(k)&&v>0&&v<1000)r[k]=v}return r}
+const extra=(b,n)=>(b.spende&&b.spende[n])||0;
 function fromOld(o){
-  return {id:uid(),oldId:o._id||'',datum:o.datum||'',group:str(o.team),date:localDate(o.datum),suffix:str(o.suffix),players:(Array.isArray(o.spieler)?o.spieler:[]).map(String),comment:str(o.comment),closed:!!o.locked,geber:o.geber||undefined,
+  return {id:uid(),oldId:o._id||'',datum:o.datum||'',group:str(o.team),date:localDate(o.datum),suffix:str(o.suffix),players:(Array.isArray(o.spieler)?o.spieler:[]).map(String),comment:str(o.comment),closed:!!o.locked,geber:o.geber||undefined,spende:spendeAus(o.spende,o.spieler),
     games:(o.spiele||[]).map(x=>({id:uid(),value:+x.punkte||0,bock:!!x.bock,reWon:x.partei!=='kontra',failed:!!x.nogame,cause:str(x.nogame_user),
       fields:Object.assign(emptyF(),{win:arr(x.gewinner),lose:arr(x.verlierer),ansRe:arr(x.re),ansKo:arr(x.kontra),hochzeit:arr(x.hochzeit),braut:arr(x.braut),
         reicher:arr(x.reicher),armut:arr(x.armut),karl:arr(x.karlchen),karlX:arr(x.nokarlchen),fuchs:arr(x.fuchs),fuchsX:arr(x.nofuchs),dk:arr(x.doppelkopf),schwein:arr(x.schweine),
@@ -101,7 +105,7 @@ function toOld(b){const F_=k=>k;
     const opt={hochzeit:f.hochzeit,re:f.ansRe,kontra:f.ansKo,karlchen:f.karl,nokarlchen:f.karlX,armut:f.armut,reicher:f.reicher,schweine:f.schwein};
     for(const k in opt)if(opt[k].length)x[k]=one(opt[k]);return x}),
     spieler:b.players.slice(),suffix:b.suffix||'',team:b.group};
-  if(b.oldId)o._id=b.oldId;if(b.comment)o.comment=b.comment;if(b.geber&&Object.keys(b.geber).length)o.geber=b.geber;return o}
+  if(b.oldId)o._id=b.oldId;if(b.comment)o.comment=b.comment;if(b.geber&&Object.keys(b.geber).length)o.geber=b.geber;const sp=spendeAus(b.spende,b.players);if(Object.keys(sp).length)o.spende=sp;return o}
 
 /* ---------- Rechenlogik ---------- */
 function pts(g){
@@ -184,7 +188,7 @@ function block(){
     return `<tr class="${g.failed?'x':''}" data-a="editGame" data-i="${i}">${b.players.map(n=>{let c=g.failed?(n===cause?'c':'o'):g.fields.win.includes(n)?'w':g.fields.lose.includes(n)?'l':'o';return `<td class="${c}${w.includes(n)?' fh':''}">${run[n]}</td>`}).join('')}<td class="n"><span class="nb${hit?' fh':''}">${i+1}</span></td></tr>`}).join('');
   return `${b.comment?`<div class="cmt">${esc(b.comment)}</div>`:''}
   <div class="tw stick"><table class="blk"><thead><tr>${b.players.map((n,i)=>`<th class="${!b.closed&&geberOn(b)&&i===dealerAt(b,b.games.length)?'dl':''}" ${!b.closed&&geberOn(b)?`data-a="setDealer" data-n="${esc(n)}" role="button" tabindex="0" style="cursor:pointer"`:''}><span class="nm">${esc(n)}</span></th>`).join('')}<th>#</th></tr></thead><tbody>${rows}</tbody>
-  ${b.games.length?`<tfoot><tr>${b.players.map(n=>`<td>${run[n]}${showEuro(b)?`<small>${euro(run[n])} €</small>`:''}</td>`).join('')}<td></td></tr>${f?`<tr class="fz">${b.players.map(n=>`<td>${cnt[n]}</td>`).join('')}<td class="n">${cntG}</td></tr>`:''}</tfoot>`:''}</table>
+  ${b.games.length?`<tfoot><tr>${b.players.map(n=>`<td ${showEuro(b)&&b.closed?`data-a="spende" data-n="${esc(n)}" style="cursor:pointer"`:''}>${run[n]}${showEuro(b)?`<small>${extra(b,n)?`${euro(run[n])}+${extra(b,n)} €`:`${euro(run[n])} €`}</small>`:''}</td>`).join('')}<td class="n">${showEuro(b)?`<small title="Spenden gesamt">${b.players.reduce((a,n)=>a+euro(run[n])+extra(b,n),0)} €</small>`:''}</td></tr>${f?`<tr class="fz">${b.players.map(n=>`<td>${cnt[n]}</td>`).join('')}<td class="n">${cntG}</td></tr>`:''}</tfoot>`:''}</table>
   ${b.games.length?'':'<div class="empty">Noch kein Spiel. Mit + geht es los.</div>'}</div>
   <div class="bar fb${f?' aktiv':''}">${da.length?`<select id="flt" class="sel" data-ch="flt" aria-label="Filter">${[['',f?'– kein Filter –':'Filter …'],...da.map(k=>[k,FILTERS[k]])].map(([k,v])=>`<option value="${k}" ${k===f?'selected':''}>${v}</option>`).join('')}</select>`:'<span></span>'}<button class="ib info" data-a="blockInfo" aria-label="Hinweise zum Spielzettel">i</button></div>`;
 }
@@ -213,7 +217,7 @@ function editor(){
 }
 
 /* ---------- Statistik ---------- */
-function stats(){const b=blk();head('Statistik',bBack('toBlock'));return statsOf([b],title(b))}
+function stats(){const b=blk();head('Statistik '+title(b),bBack('toBlock'));return statsOf([b],'')}
 /* Blöcke für die Auswertung: chronologisch */
 const chrono=bs=>[...bs].sort((a,b)=>String(a.datum||a.date).localeCompare(String(b.datum||b.date))||String(a.suffix).localeCompare(String(b.suffix)));
 /* Spieler mehrerer Blöcke: alphabetisch, Gäste (G) danach, ebenfalls alphabetisch */
@@ -231,7 +235,7 @@ function statsOf(bs,label){bs=chrono(bs);const multi=bs.length>1;
     b.games.forEach(g=>{if(!g.failed)[...g.fields.win,...g.fields.lose].forEach(n=>played.add(n))});
     played.forEach(n=>{if(n in t){nb[n]++;days[n].add(b.date)}});
     for(const n in bt)if(n in t)t[n]+=bt[n];
-    if(showEuro(b)){anyEuro=true;for(const n in bt)if(n in eur){eur[n]+=euro(bt[n]);totEuro+=euro(bt[n])}}
+    if(showEuro(b)){anyEuro=true;for(const n in bt)if(n in eur){const e=euro(bt[n])+extra(b,n);eur[n]+=e;totEuro+=e}}
   b.games.forEach(g=>{if(g.failed){const c2=(k,f)=>g.fields[f].forEach(n=>{if(s[n])s[n][k]++});c2('ge','geschmissen');c2('an','armutNA');c2('vg','vergeben');c2('vw','verworfen');return}const p=pts(g);P.forEach(n=>{if(!inGame(g,n))return;const o=s[n];o.sp++;const won=g.fields.win.includes(n);
     won?o.w++:o.l++;const re=isRe(g,n);if(re)won?o.rw++:o.rl++;else won?o.kw++:o.kl++;
     if(isSolo(g)&&(g.fields.win.length===1&&g.fields.win[0]===n||g.fields.lose.length===1&&g.fields.lose[0]===n))won?o.sw++:o.sl++;
@@ -263,13 +267,13 @@ function statsOf(bs,label){bs=chrono(bs);const multi=bs.length>1;
   ${one('Ø pro Spiel',(o,n)=>o.sp?(t[n]/o.sp).toFixed(1):'–')}
   ${multi?one('Ø pro Block',(o,n)=>nb[n]?(t[n]/nb[n]).toFixed(1):'–'):''}
   ${anyEuro?one('Spende',(o,n)=>eur[n]+' €',totEuro+' €'):''}
-  ${sec('Ansagen und Sonderpunkte')}
+  ${sec('Ansagen & Sonderpunkte')}
   ${wl('Ansage Re','aR')}${wl('Ansage Kontra','aK')}
-  ${wl('Hochzeit','hz')}${wl('Braut','br')}${wl('Armut gehabt','ar')}${wl('Armut angenommen (Reicher)','re')}${wl('Schweine','sc')}
-  ${wl('Karlchen','ka')}${wl('Karlchen verhindert','kaX')}${wl('Fuchs gefangen','fu')}${wl('Fuchs verloren','fuX')}${wl('Doppelkopf (40+ bzw. 60+)','dk')}
+  ${wl('Hochzeit','hz')}${wl('Braut','br')}${wl('Armut','ar')}${wl('Reicher','re')}${wl('Schweine','sc')}
+  ${wl('Karlchen','ka')}${wl('Karlchen verhindert','kaX')}${wl('Fuchs gefangen','fu')}${wl('Fuchs verloren','fuX')}${wl('Doppelkopf','dk')}
   ${sec('Spiel kam nicht zustande')}
-  ${one('Geschmissen',o=>o.ge,sum('ge'))}${one('Armut nicht angenommen',o=>o.an,sum('an'))}${one('Vergeben',o=>o.vg,sum('vg'))}${one('Verworfen',o=>o.vw,sum('vw'))}
-  </tbody></table></div><p class="proto">Zwei Zahlen: grün = Spiel gewonnen, rot = Spiel verloren (bei Ansagen und Sonderpunkten: das Spiel, in dem es vorkam). Total = Anzahl insgesamt.${multi?' Die Spende wird je Block berechnet und dann addiert, nur für Gruppen mit eingeschalteter Spende. Die längste Serie läuft über die Blöcke hinweg.':''}</p>`;
+  ${one('Geschmissen',o=>o.ge,sum('ge'))}${one('Armut abgelehnt',o=>o.an,sum('an'))}${one('Vergeben',o=>o.vg,sum('vg'))}${one('Verworfen',o=>o.vw,sum('vw'))}
+  </tbody></table></div><p class="proto">Zwei Zahlen: grün = Spiel gewonnen, rot = Spiel verloren (bei Ansagen & Sonderpunkten: das Spiel, in dem es vorkam). Total = Anzahl insgesamt.${multi?' Die Spende wird je Block berechnet und dann addiert, nur für Gruppen mit eingeschalteter Spende. Die längste Serie läuft über die Blöcke hinweg.':''}</p>`;
 }
 
 /* ---------- Bilanz ---------- */
@@ -371,36 +375,38 @@ function keepUF(){const g=id=>{const e=document.getElementById(id);return e?e.va
 
 
 /* ---------- Versionshistorie (neueste zuerst) ---------- */
+/* Versionshistorie: je Eintrag Kategorie F = Funktion, L = Layout, S = Sicherheit (Sicherheit bewusst ohne Details) */
 const HISTORY=[
- ['1.28','17.12.2026','Sicherheit',['Die Ersteinrichtung (ersten Admin anlegen) ist abgeschlossen und aus App und Datenbankregeln entfernt: neue Nutzer kann nur noch ein Admin anlegen.']],
- ['1.27','17.12.2026','Export für Admins',['Unter „Spielblock öffnen“: Admins können alle angezeigten (gefilterten) Blöcke als eine JSON-Datei exportieren – im Format der alten App, Dateiname = Suchfilter.']],
- ['1.26','17.12.2026','Hochzeit/Braut, Armut/Reicher, Geber',['Bei 4 oder 5 Spielern ergeben sich Braut und Armut automatisch aus Hochzeit bzw. Reicher und den Parteien (Felder schreibgeschützt); sie ziehen bei Änderungen von Gewinnern/Verlierern mit.','Bei 6 oder 7 Spielern: Bräute nur aus der Partei der Hochzeit.','Gewinner bzw. Verlierer nie mit allen Spielern einer Seite.','Geber in der Spielerzeile in einem weißen, gelb umrandeten Oval.']],
- ['1.25','17.12.2026','Violett, Statistik, Chart, Eingabeprüfung',['Farbschema Violett (Amethyst) statt Hellblau.','Statistik: bei allen Einträgen gewonnen (grün) / verloren (rot), Karlchen, Karlchen verhindert, Fuchs gefangen und Fuchs verloren als eigene Zeilen, Braut neu; Grün/Rot wie im Spielblock eingestellt (auch in der Bilanz).','Chart: kräftige Linienfarben (grün, rot, blau, gelb, orange, violett, pink), fest am Spieler statt an der Platzierung; hellere Achsen.','Gesamtzeile etwas abgesetzt; bei aktivem Filter Zählzeile und Filterauswahl abgesetzt in Grau.','Spiel-Eingabe: übrige Felder erst, wenn Gewinner und Verlierer vollständig sind; Re- und Kontra-Ansage nur aus unterschiedlichen Parteien; in den Feldern nur Mitspieler (beim Speichern geprüft); Hinweise im grauen Kasten.','Grund „geschmissen“ ohne Zusatz.']],
- ['1.24','16.12.2026','Gesamtzeile in Gold',['Die Gesamtzeile im Spielblock ist jetzt goldfarben, unabhängig vom Farbschema.','Einzelne Spiele lassen sich nicht mehr löschen – sie können weiterhin bearbeitet und verschoben werden.']],
- ['1.23','15.12.2026','Spiel-Eingabe besser lesbar',['Zielfelder hellgrau, auch in der dunklen Darstellung gut vom Hintergrund abgesetzt.','Eingetragene Spieler in allen Feldern in der Farbe ihrer Partei (Gewinner grün, Verlierer rot).','Hinweise zur Eingabe über den i-Knopf jetzt auf allen Bildschirmen; der Text unter den Spielern entfällt.','Sitzreihenfolge: beim ersten Spieler kein Pfeil nach vorn, beim letzten kein Pfeil nach hinten.']],
- ['1.22','15.12.2026','Spiel-Eingabe für Handys, Sortierung',['Auf Handys (bis 600 px Breite) kompakte Spiel-Eingabe: Bockspiel und „nicht zustande“ neben Re/Kontra, Spieler in höchstens zwei Reihen, niedrigere Felder; Hinweise über den i-Knopf.','Die Infozeile zeigt die Punkte jedes Spielers, sobald Spielwert, Gewinner und Verlierer eingetragen sind; die Zeile unter den Feldern entfällt.','„Spiel kam nicht zustande“ setzt Spielwert, Bockspiel und alle Felder zurück.','Gesamtzeile im Spielblock erst ab dem ersten Spiel.','Blocklisten (Gerät und Datenbank): neueste Blöcke oben, nach dem Datum des Blocks.']],
- ['1.21','15.12.2026','Gewinner/Verlierer-Farben wählbar',['Im Menü „Darstellung“: Grün und Rot im Spielblock kräftig (wie bisher), mittel oder blass. Die Wahl wird mit dem Namen gespeichert.']],
- ['1.20','15.12.2026','Zwischenstand: neues Erscheinungsbild',['Farbschemata Blau, Hellblau, Orange, Rot und Grün (Forest Green); Verlauf zu 3/4 in der Themenfarbe, dann nach Silbergrau.','Spielerzeile im Spielblock wahlweise in der Themenfarbe oder grau (Menü „Darstellung“).','Die Darstellung wird mit dem Namen gespeichert und gilt auf jedem Gerät, auf dem man angemeldet ist.','Weitere Filter: Braut, Reicher, Karlchen verhindert, Fuchs verloren; „Karlchen“ und „Fuchs gefangen“ zählen nur noch das Erreichte.']],
- ['v21','15.12.2026','Spielzettel überarbeitet',['Filter unter dem Block; zur Auswahl stehen nur Filter, die im Block vorkommen.','Passende Spiele und betroffene Spieler gelb umrandet, dazu eine Zeile, die pro Spieler und gesamt zusammenzählt.','Info-Knopf (i) mit den wichtigsten Hinweisen statt Text unter dem Block; Bockspiele ohne eigenen Ring (dafür Filter „Bockspiele“).','Gesamtzeile in der Farbe des Farbschemas; kräftigeres Grün/Rot für Gewinner/Verlierer, neue Grautöne (Verursacher dunkelgrau).','Im abgeschlossenen Block lassen sich Spiele ansehen, aber nicht ändern.']],
- ['v20','15.12.2026','Neues Logo und Farbschemata',['Neues Logo: Foto der Herz-Zehn und Kreuz-Dame als rundes Medaillon rechts im Kopfbereich.','Menü „Darstellung“ (im Hauptmenü und im Menü des Spielblocks): Farbschema (Blau/Rot, Rot/Blau, Orange/Hellblau, Hellblau/Orange, Grün) und Schriftgröße im Spielblock (klein, mittel, groß) – pro Gerät wählbar.','Weiße Überschriften wahlweise mit feinem schwarzem Rand (Menü „Darstellung“).']],
- ['v19','14.12.2026','Versionshistorie',['Neuer Menüpunkt „Versionshistorie“: zeigt, wann was dazugekommen ist.']],
- ['v18','14.12.2026','Sortierung bei mehreren Blöcken',['Statistik, Bilanz und Chart über mehrere Blöcke: Spieler alphabetisch, Gäste (G) danach.']],
- ['v17','14.12.2026','Auswertung über mehrere Blöcke',['„Spielblock öffnen“: Knöpfe Statistik, Bilanz und Chart für alle angezeigten Blöcke.','Statistik zusätzlich mit Spieltagen, Blöcken, Summe und Ø pro Block.','Chart mit einem Punkt pro Block.','Menüpunkt „Nutzer und Gruppen aktualisieren“ entfernt (lädt beim Start automatisch).']],
- ['v15','14.12.2026','Mehrere Blöcke am Tag',['Ab dem zweiten Block einer Gruppe am selben Tag automatisch T1, T2, T3 …']],
- ['v14','14.12.2026','Gesamtexport',['Admin: „Gesamtexport / Sicherung“ speichert alle Blöcke aller Gruppen in einer Datei.','Vorbereitung für den auf die Seite beschränkten Firebase-Schlüssel.']],
- ['v13','14.12.2026','Sicherheitsrichtlinie',['Der Browser führt nur noch eigene Skripte aus und verbindet sich nur mit der eigenen Seite und Firebase.']],
- ['v12','14.12.2026','Sicherheit beim Einlesen',['Eingelesene Dateien werden vollständig gesäubert (Schutz vor eingeschleustem Code).']],
- ['v11','14.12.2026','Altdaten-Korrektur',['Import glättet verschachtelte Listen aus der alten App (z. B. Braut in zwei Blöcken von 2018).']],
- ['v10','14.12.2026','Bedienung im Spielblock',['Spielernamen und Titelleiste bleiben beim Scrollen sichtbar.','„Spieler & Sitzplätze“: auch vorhandene Spieler umsetzen.','Menü schließt beim Sprung ins Hauptmenü.','Versionsangabe auf der Startseite.']],
- ['v9','14.12.2026','Neues Hauptmenü',['Vier gleich große Knöpfe.','„Spielblock öffnen“ mit Suche über die Blöcke auf dem Gerät.']],
- ['v8','14.12.2026','Zuverlässige Updates',['Neue Versionen werden frisch vom Server geladen.','Menü: „neueste Version laden“.']],
- ['v7','14.12.2026','Suche repariert',['Suche in „Aus Datenbank laden“ funktioniert wieder.']],
- ['v6','14.12.2026','Alle laden, mehr Speicher',['„Alle laden“ holt alle angezeigten Blöcke aus der Datenbank aufs Gerät.','Gerätespeicher auf IndexedDB umgestellt (viel mehr Platz).']],
- ['v5','14.12.2026','Update-Hinweis',['Die App meldet neue Versionen selbst.','Versionsnummer im Menü.']],
- ['v4','14.12.2026','Datenbank-Liste und Import',['Suche und Löschen (Admin) in „Aus Datenbank laden“.','Import überspringt unveränderte Blöcke und aktualisiert geänderte.']],
- ['v3','14.12.2026','Import ganzer Gruppen',['Import einer Datei mit allen Blöcken einer Gruppe.','Doppelte Blöcke werden erkannt und übersprungen.']],
- ['v2','14.12.2026','Anmeldung und Datenbank',['Anmeldung mit Name und Kennwort, Admin- und Spieler-Rechte.','Gruppen und Nutzer verwalten, Blöcke laden und hochladen.','Import und Export im Format der bisherigen App.','Offline nutzbar, als App auf dem Startbildschirm.']],
- ['v1','14.12.2026','Erste Version',['Spielzettel, Spiel-Eingabe mit allen Ausfüllregeln, Statistik, Bilanz, Chart, Geber-Markierung.']]
+ ["1.29", "18.12.2026", "Spenden und Statistik", [["F", "Zusätzliche Spende je Spieler: im abgeschlossenen Block Zelle der Gesamtzeile antippen, Betrag mit + und − wählen."], ["F", "Spendensumme des Blocks in der #-Spalte der Gesamtzeile; Statistik rechnet Zusatzspenden mit ein."], ["L", "Statistik: kürzere Bezeichnungen, Blockname in der Überschrift."]]],
+ ["1.28", "17.12.2026", "Sicherheit", [["S", "Sicherheit verbessert."]]],
+ ["1.27", "17.12.2026", "Export für Admins", [["F", "Unter „Spielblock öffnen“: Admins exportieren alle angezeigten (gefilterten) Blöcke als eine JSON-Datei; Dateiname = Suchfilter."]]],
+ ["1.26", "17.12.2026", "Hochzeit/Braut, Armut/Reicher, Geber", [["F", "Bei 4 oder 5 Spielern ergeben sich Braut und Armut automatisch aus Hochzeit bzw. Reicher und den Parteien."], ["F", "Bei 6 oder 7 Spielern: Bräute nur aus der Partei der Hochzeit."], ["F", "Gewinner bzw. Verlierer nie mit allen Spielern einer Seite."], ["L", "Geber in der Spielerzeile in einem weißen, gelb umrandeten Oval."]]],
+ ["1.25", "17.12.2026", "Violett, Statistik, Chart, Eingabe", [["L", "Farbschema Violett statt Hellblau."], ["F", "Statistik: bei allen Einträgen gewonnen/verloren; Karlchen, Karlchen verhindert, Fuchs gefangen und Fuchs verloren als eigene Zeilen; Braut neu."], ["L", "Grün/Rot in Statistik und Bilanz wie im Spielblock eingestellt."], ["L", "Chart: kräftige Linienfarben fest am Spieler, hellere Achsen."], ["L", "Gesamtzeile abgesetzt; bei aktivem Filter Zählzeile und Filterauswahl abgesetzt."], ["F", "Spiel-Eingabe: übrige Felder erst nach vollständigen Gewinnern/Verlierern; Re- und Kontra-Ansage nur aus unterschiedlichen Parteien; Prüfung beim Speichern."], ["L", "Hinweise im grauen Kasten."], ["L", "Grund „geschmissen“ ohne Zusatz."]]],
+ ["1.24", "16.12.2026", "Gesamtzeile in Gold", [["L", "Gesamtzeile im Spielblock goldfarben."], ["F", "Einzelne Spiele lassen sich nicht mehr löschen (weiterhin bearbeiten und verschieben)."]]],
+ ["1.23", "15.12.2026", "Spiel-Eingabe besser lesbar", [["L", "Zielfelder hellgrau, auch in der dunklen Darstellung gut abgesetzt."], ["L", "Eingetragene Spieler in allen Feldern in der Farbe ihrer Partei."], ["F", "Hinweise zur Eingabe über den i-Knopf auf allen Bildschirmen."], ["L", "Sitzreihenfolge: Pfeile nur, wo sie etwas bewirken."]]],
+ ["1.22", "15.12.2026", "Spiel-Eingabe für Handys, Sortierung", [["L", "Auf Handys kompakte Spiel-Eingabe, alle Felder ohne Scrollen."], ["F", "Infozeile zeigt die Punkte jedes Spielers."], ["F", "„Spiel kam nicht zustande“ setzt alle Eingaben zurück."], ["L", "Gesamtzeile erst ab dem ersten Spiel."], ["F", "Blocklisten: neueste Blöcke oben."]]],
+ ["1.21", "15.12.2026", "Gewinner/Verlierer-Farben wählbar", [["L", "Menü „Darstellung“: Grün und Rot im Spielblock kräftig, mittel oder blass."]]],
+ ["1.20", "15.12.2026", "Neues Erscheinungsbild", [["L", "Farbschemata mit Verlauf nach Silbergrau; Grün als Forest Green."], ["L", "Spielerzeile wahlweise in der Themenfarbe oder grau."], ["F", "Darstellung wird mit dem Namen gespeichert und gilt auf jedem Gerät."], ["F", "Weitere Filter: Braut, Reicher, Karlchen verhindert, Fuchs verloren."]]],
+ ["v21", "15.12.2026", "Spielzettel überarbeitet", [["L", "Filter unter dem Block, nur Filter, die im Block vorkommen."], ["F", "Zählzeile pro Spieler und gesamt bei aktivem Filter."], ["L", "Info-Knopf (i) statt Text unter dem Block."], ["L", "Neue Farben für Gesamtzeile, Gewinner/Verlierer und Grautöne."], ["F", "Im abgeschlossenen Block lassen sich Spiele ansehen."]]],
+ ["v20", "15.12.2026", "Neues Logo und Farbschemata", [["L", "Neues Logo als Medaillon."], ["L", "Menü „Darstellung“: Farbschema, Schriftrand, Schriftgröße im Spielblock."]]],
+ ["v19", "14.12.2026", "Versionshistorie", [["F", "Neuer Menüpunkt „Versionshistorie“."]]],
+ ["v18", "14.12.2026", "Sortierung bei mehreren Blöcken", [["L", "Auswertungen über mehrere Blöcke: Spieler alphabetisch, Gäste danach."]]],
+ ["v17", "14.12.2026", "Auswertung über mehrere Blöcke", [["F", "Statistik, Bilanz und Chart für alle angezeigten Blöcke."], ["F", "Statistik mit Spieltagen, Blöcken, Summe und Ø pro Block."], ["F", "Chart mit einem Punkt pro Block."]]],
+ ["v15", "14.12.2026", "Mehrere Blöcke am Tag", [["F", "Ab dem zweiten Block einer Gruppe am selben Tag automatisch T1, T2, T3 …"]]],
+ ["v14", "14.12.2026", "Gesamtexport", [["F", "Admin: „Gesamtexport / Sicherung“ aller Blöcke in einer Datei."], ["S", "Sicherheit verbessert."]]],
+ ["v13", "14.12.2026", "Sicherheit", [["S", "Sicherheit verbessert."]]],
+ ["v12", "14.12.2026", "Sicherheit", [["S", "Sicherheit verbessert."]]],
+ ["v11", "14.12.2026", "Altdaten-Korrektur", [["F", "Import korrigiert Besonderheiten in alten Blöcken."]]],
+ ["v10", "14.12.2026", "Bedienung im Spielblock", [["L", "Spielernamen und Titelleiste bleiben beim Scrollen sichtbar."], ["F", "„Spieler & Sitzplätze“: auch vorhandene Spieler umsetzen."], ["L", "Versionsangabe auf der Startseite."]]],
+ ["v9", "14.12.2026", "Neues Hauptmenü", [["L", "Vier gleich große Knöpfe."], ["F", "„Spielblock öffnen“ mit Suche."]]],
+ ["v8", "14.12.2026", "Zuverlässige Updates", [["F", "Neue Versionen werden frisch geladen; Menü „neueste Version laden“."]]],
+ ["v7", "14.12.2026", "Suche repariert", [["F", "Suche in „Aus Datenbank laden“ funktioniert wieder."]]],
+ ["v6", "14.12.2026", "Alle laden, mehr Speicher", [["F", "„Alle laden“ holt alle angezeigten Blöcke aufs Gerät."], ["F", "Mehr Speicherplatz auf dem Gerät."]]],
+ ["v5", "14.12.2026", "Update-Hinweis", [["F", "Die App meldet neue Versionen selbst."]]],
+ ["v4", "14.12.2026", "Datenbank-Liste und Import", [["F", "Suche und Löschen (Admin) in „Aus Datenbank laden“."], ["F", "Import überspringt unveränderte und aktualisiert geänderte Blöcke."]]],
+ ["v3", "14.12.2026", "Import ganzer Gruppen", [["F", "Import einer Datei mit allen Blöcken einer Gruppe; doppelte Blöcke werden erkannt."]]],
+ ["v2", "14.12.2026", "Anmeldung und Datenbank", [["F", "Anmeldung mit Name und Kennwort, Admin- und Spieler-Rechte."], ["F", "Gruppen und Nutzer verwalten, Blöcke laden und hochladen."], ["F", "Import und Export im Format der bisherigen App."], ["F", "Offline nutzbar, als App auf dem Startbildschirm."]]],
+ ["v1", "14.12.2026", "Erste Version", [["F", "Spielzettel, Spiel-Eingabe mit allen Ausfüllregeln, Statistik, Bilanz, Chart, Geber-Markierung."]]]
 ];
 function farbeV(){head('Darstellung',bBack(V.zurueck||'home'));const cur=farbe(),gr=groesse();
   return `<p class="proto">Jeder kann die Darstellung für sich selbst wählen. Sie wird mit Ihrem Namen gespeichert und gilt auf jedem Gerät, auf dem Sie angemeldet sind.</p>
@@ -417,11 +423,17 @@ function farbeV(){head('Darstellung',bBack(V.zurueck||'home'));const cur=farbe()
   <p class="proto">Bei vielen Spielern passt mit „Klein“ mehr in eine Zeile.</p>
   <div class="tw stick"><table class="blk"><thead><tr><th>Christian</th><th>Dirk</th><th>Gregor</th><th>Lars</th><th>#</th></tr></thead><tbody><tr><td class="w">3</td><td class="w">3</td><td class="l">-3</td><td class="l">-3</td><td class="n"><span class="nb">1</span></td></tr></tbody></table></div><p class="proto">Beispiel</p>`}
 function historyV(){head('Versionshistorie',bBack('home'));
-  return `<div class="list">${HISTORY.map(([v,d,t,items],i)=>`<div class="item hist${i===0?' on':''}"><div style="flex:1"><b>${esc(v)} · ${esc(t)}</b><small>${esc(d)}${i===0?' · aktuelle Version':''}</small><ul>${items.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div></div>`).join('')}</div>`}
+  return `<div class="list">${HISTORY.map(([v,d,t,items],i)=>`<div class="item hist${i===0?' on':''}"><div style="flex:1"><b>${esc(v)} · ${esc(t)}</b><small>${esc(d)}${i===0?' · aktuelle Version':''}</small>${[['F','Funktion'],['L','Layout'],['S','Sicherheit']].map(([k,lab])=>{const L=items.filter(x=>x[0]===k);return L.length?`<div class="hk">${lab}</div><ul>${L.map(x=>`<li>${esc(x[1])}</li>`).join('')}</ul>`:''}).join('')}</div></div>`).join('')}</div>`}
 
 /* ---------- Dialoge ---------- */
 function sheet(html){document.getElementById('dlg').innerHTML=`<div class="ov" data-a="closeDlg"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`}
 const close=()=>document.getElementById('dlg').innerHTML='';
+function spSheet(){const b=blk(),n=V.sp.n,t=b.games.reduce((a,g)=>a+(pts(g)[n]||0),0),e=euro(t),ro=false;
+  sheet(`<h2>Spende – ${esc(n)}</h2><p>Punktestand ${t} → <b>${e} €</b></p>
+  <p style="margin-bottom:6px">Zusätzliche Spende:</p>
+  <div class="val" style="justify-content:center;margin:0 auto 12px;width:max-content">${ro?'':'<button data-a="spMinus" aria-label="weniger">−</button>'}<span class="num">${V.sp.v} €</span>${ro?'':'<button data-a="spPlus" aria-label="mehr">+</button>'}</div>
+  <p>Gesamt: <b>${e+V.sp.v} €</b>${V.sp.v?` (${e} € + ${V.sp.v} €)`:''}</p>
+  ${ro?'':'<div class="row"><button class="btn" data-a="closeDlg">Abbrechen</button><button class="btn pri" data-a="spOk">Übernehmen</button></div>'}`)}
 
 /* ---------- Render ---------- */
 function render(){
@@ -568,6 +580,10 @@ const A={
     if(V.gi==null)b.games.push(g);else b.games[V.gi]=g;save();V.view='block'},
   setDealer(e){const b=blk(),n=e.dataset.n,nr=b.games.length+1;
     sheet(`<h2>Geber festlegen</h2><p>Soll <b>${esc(n)}</b> jetzt als Geber markiert werden? Er gibt Spiel ${nr}, danach wandert die Markierung wie gewohnt weiter.</p><div class="row"><button class="btn" data-a="closeDlg">Abbrechen</button><button class="btn pri" data-a="setDealerOk" data-n="${esc(n)}">Ja, als Geber markieren</button></div>`);return 'keep'},
+  spende(e){const b=blk();if(!showEuro(b)||!b.closed)return 'keep';V.sp={n:e.dataset.n,v:extra(b,e.dataset.n)};spSheet();return 'keep'},
+  spPlus(){V.sp.v=Math.min(999,V.sp.v+1);spSheet();return 'keep'},
+  spMinus(){V.sp.v=Math.max(0,V.sp.v-1);spSheet();return 'keep'},
+  spOk(){const b=blk(),n=V.sp.n;if(!b.closed)return;b.spende=b.spende||{};if(V.sp.v>0)b.spende[n]=V.sp.v;else delete b.spende[n];delete V.sp;save();close()},
   setDealerOk(e){const b=blk();b.geber=b.geber||{};b.geber[b.games.length]=e.dataset.n;save();close()},
   moveUp(){const b=blk(),i=V.gi;if(!(i>0)||b.closed)return;[b.games[i-1],b.games[i]]=[b.games[i],b.games[i-1]];save();V.gi=i-1;V.err=''},
   toGroups(){V={view:'groups'};close();if(CLOUD)return run(refresh)},

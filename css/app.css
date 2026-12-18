@@ -277,3 +277,5 @@ html[data-klein="1"] .dealer .ib-i{width:28px;height:28px;font-size:15px}
 /* Automatisch befülltes Feld (Braut/Armut am 4er-Tisch): lesbar, aber nicht bedienbar */
 .field.auto{background:#e9ebea;border-style:solid;cursor:default}
 .field.auto .tag{pointer-events:none}
+.hist .hk{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--mute);margin:8px 0 2px}
+.hist .hk+ul{margin-top:0}
