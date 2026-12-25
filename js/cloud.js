@@ -8,7 +8,7 @@ import {
   updatePassword, reauthenticateWithCredential, EmailAuthProvider
 } from '../vendor/firebase/firebase-auth.js';
 import {
-  getFirestore, doc, collection, getDoc, getDocs, setDoc, updateDoc, deleteDoc, query, where, writeBatch
+  getFirestore, doc, collection, getDoc, getDocs, setDoc, updateDoc, deleteDoc, query, where, writeBatch, serverTimestamp
 } from '../vendor/firebase/firebase-firestore-lite.js';
 import { firebaseConfig } from './firebase-config.js';
 
@@ -82,6 +82,12 @@ window.Cloud = {
     } finally { await deleteApp(tmp); }
   }),
   // Darstellung (Farbschema usw.) des angemeldeten Nutzers – das einzige Feld, das jeder bei sich selbst ändern darf
+  // „Zuletzt aktiv“: beim Start der App die Serverzeit im eigenen Eintrag setzen; lesen dürfen nur Admins
+  meldeAktiv: wrap(() => setDoc(doc(db, 'aktiv', auth.currentUser.uid), { zuletzt: serverTimestamp() })),
+  listAktiv: wrap(async () => {
+    const s = await getDocs(collection(db, 'aktiv'));
+    const r = {}; s.forEach(d => { const t = d.data().zuletzt; r[d.id] = t && t.toMillis ? t.toMillis() : null; }); return r;
+  }),
   saveDarstellung: wrap(d => updateDoc(doc(db, 'users', auth.currentUser.uid), { darstellung: d })),
   saveUser: wrap((uid, data) => setDoc(doc(db, 'users', uid), data, { merge: true })),
   deleteUser: wrap(uid => deleteDoc(doc(db, 'users', uid))),

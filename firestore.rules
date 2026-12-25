@@ -39,6 +39,14 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // Zuletzt aktiv: jeder setzt nur seinen eigenen Zeitpunkt (= Serverzeit); lesen nur Admins.
+    match /aktiv/{uid} {
+      allow read, delete: if isAdmin();
+      allow create, update: if signedIn() && request.auth.uid == uid && hasProfile()
+                            && request.resource.data.keys().hasOnly(['zuletzt'])
+                            && request.resource.data.zuletzt == request.time;
+    }
+
     // Spielblöcke: lesen dürfen die Mitglieder der Gruppe, hochladen und löschen nur Admins.
     // Alles andere (z. B. die alte Sammlung „config“) ist gesperrt – Firestore verbietet standardmäßig, was hier nicht erlaubt ist.
     match /blocks/{id} {
