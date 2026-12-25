@@ -12,7 +12,7 @@ service cloud.firestore {
     // Darstellung eines Nutzers: nur diese vier Werte, nur erlaubte Inhalte
     function validDarstellung(d) {
       return d is map && d.keys().hasOnly(['farbe', 'rand', 'kopf', 'schrift', 'ton'])
-        && d.get('farbe', 'br') in ['br', 'ho', 'oh', 'rb', 'gruen']
+        && d.get('farbe', 'br') in ['br', 'ho', 'oh', 'rb', 'gruen', 'gelb']
         && d.get('rand', 'an') in ['an', 'aus']
         && d.get('kopf', 'farbe') in ['farbe', 'grau']
         && d.get('schrift', 'mittel') in ['klein', 'mittel', 'gross']
@@ -37,6 +37,14 @@ service cloud.firestore {
     match /groups/{group} {
       allow read: if hasProfile();
       allow write: if isAdmin();
+    }
+
+    // Zuletzt aktiv: jeder setzt nur seinen eigenen Zeitpunkt (= Serverzeit); lesen nur Admins.
+    match /aktiv/{uid} {
+      allow read, delete: if isAdmin();
+      allow create, update: if signedIn() && request.auth.uid == uid && hasProfile()
+                            && request.resource.data.keys().hasOnly(['zuletzt'])
+                            && request.resource.data.zuletzt == request.time;
     }
 
     // Spielblöcke: lesen dürfen die Mitglieder der Gruppe, hochladen und löschen nur Admins.
