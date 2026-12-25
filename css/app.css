@@ -162,6 +162,7 @@ html[data-farbe="rb"]{--c1:#c8102e;--c2:#1f4fa0;--felt:#b30d29;--felt2:#8f0a20}
 html[data-farbe="oh"]{--c1:#e5791e;--c2:#7ec3ec;--felt:#b85a14;--felt2:#9a4c10}
 html[data-farbe="ho"]{--c1:#9966cc;--c2:#c0c0c0;--felt:#7a47b0;--felt2:#653a93}
 html[data-farbe="gruen"]{--c1:#228b22;--c2:#228b22;--felt:#1e7a1e;--felt2:#175e17}
+html[data-farbe="gelb"]{--c1:#f2c200;--c2:#c0c0c0;--felt:#a07f00;--felt2:#806500}
 /* Verlauf: 3/4 Themenfarbe, dann nach Silbergrau */
 header,.login{background:linear-gradient(90deg,var(--c1) 0%,var(--c1) 50%,#c0c0c0 100%)}
 .ib.add{color:var(--felt)}
@@ -298,3 +299,9 @@ html[data-klein="1"] .dealer .ib-i{width:28px;height:28px;font-size:15px}
 .menu button.mi svg{width:22px;height:22px;flex:none;opacity:.75}
 .menu button.weg{margin-top:26px;position:relative}
 .menu button.weg::before{content:'';position:absolute;left:0;right:0;top:-16px;border-top:1px solid var(--line)}
+
+/* Farbschemata in zwei Spalten */
+.list.farbl{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.list.farbl .item{padding:8px 10px;gap:8px;min-width:0}
+.list.farbl .sw{width:40px;height:28px}
+.list.farbl b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

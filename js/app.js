@@ -1,7 +1,7 @@
 /* Doppelkopf Block – App (Stand: aus dem Prototyp übernommen, ohne Datenbank) */
 const APP_VERSION='1.32',APP_DATE='25.12.2026';   // bei jeder neuen Version anpassen (und VERSION in sw.js)
 /* Farbschema (pro Gerät): Schlüssel, Name, Verlauf links, Verlauf rechts */
-const FARBEN=[['br','Blau','#1f4fa0','#c0c0c0'],['ho','Violett','#9966cc','#c0c0c0'],['oh','Orange','#e5791e','#c0c0c0'],['rb','Rot','#c8102e','#c0c0c0'],['gruen','Grün','#228b22','#c0c0c0']];
+const FARBEN=[['br','Blau','#1f4fa0','#c0c0c0'],['ho','Violett','#9966cc','#c0c0c0'],['oh','Orange','#e5791e','#c0c0c0'],['rb','Rot','#c8102e','#c0c0c0'],['gruen','Grün','#228b22','#c0c0c0'],['gelb','Gelb','#f2c200','#c0c0c0']];
 function farbe(){let k='br';try{k=localStorage.getItem('doko-farbe')||'br'}catch(e){}return FARBEN.some(f=>f[0]===k)?k:'br'}
 function setzeFarbe(k){document.documentElement.dataset.farbe=k;try{localStorage.setItem('doko-farbe',k)}catch(e){}
   const f=FARBEN.find(x=>x[0]===k),m=document.querySelector('meta[name=theme-color]');if(f&&m)m.content=f[2]}
@@ -386,7 +386,7 @@ function keepUF(){const g=id=>{const e=document.getElementById(id);return e?e.va
 /* ---------- Versionshistorie (neueste zuerst) ---------- */
 /* Versionshistorie: je Eintrag Kategorie F = Funktion, L = Layout, S = Sicherheit (Sicherheit bewusst ohne Details) */
 const HISTORY=[
- ["1.32", "25.12.2026", "Block-Menü übersichtlicher", [["L", "Block-Menü: Spielzettel, Statistik, Chart und Bilanz in zwei Reihen; Symbole für alle weiteren Einträge."], ["L", "„Hauptmenü“ deutlich abgesetzt, damit man es nicht versehentlich trifft."]]],
+ ["1.32", "25.12.2026", "Block-Menü übersichtlicher, Gelb", [["L", "Neues Farbschema Gelb (Sonnengelb); Farbschemata im Menü „Darstellung“ in zwei Spalten."], ["L", "Block-Menü: Spielzettel, Statistik, Chart und Bilanz in zwei Reihen; Symbole für alle weiteren Einträge."], ["L", "„Hauptmenü“ deutlich abgesetzt, damit man es nicht versehentlich trifft."]]],
  ["1.31", "18.12.2026", "Mehr Platz in der Blockliste", [["L", "„Spielblock öffnen“: Mülleimer-Symbol statt „Löschen“, damit der Blockname auf dem Handy in eine Zeile passt."]]],
  ["1.30", "18.12.2026", "Status der Blöcke", [["F", "„Spielblock öffnen“: Symbol je Block – nicht abgeschlossen, abgeschlossen und nicht hochgeladen, abgeschlossen und hochgeladen."], ["F", "Nur abgeschlossene Blöcke können hochgeladen werden."]]],
  ["1.29", "18.12.2026", "Spenden und Statistik", [["F", "Zusätzliche Spende je Spieler: im abgeschlossenen Block Zelle der Gesamtzeile antippen, Betrag mit + und − wählen."], ["F", "Spendensumme des Blocks in der #-Spalte der Gesamtzeile; Statistik rechnet Zusatzspenden mit ein."], ["L", "Statistik: kürzere Bezeichnungen, Blockname in der Überschrift."]]],
@@ -423,7 +423,7 @@ const HISTORY=[
 function farbeV(){head('Darstellung',bBack(V.zurueck||'home'));const cur=farbe(),gr=groesse();
   return `<p class="proto">Jeder kann die Darstellung für sich selbst wählen. Sie wird mit Ihrem Namen gespeichert und gilt auf jedem Gerät, auf dem Sie angemeldet sind.</p>
   <h2>Farbschema</h2>
-  <div class="list">${FARBEN.map(([k,t,c1,c2])=>`<button class="item farb ${cur===k?'on':''}" data-a="setFarbe" data-k="${k}"><span class="sw" style="background:linear-gradient(90deg,${c1} 50%,${c2})"></span><b style="flex:1;text-align:left">${esc(t)}</b><span class="chk">${cur===k?'✓':''}</span></button>`).join('')}</div>
+  <div class="list farbl">${FARBEN.map(([k,t,c1,c2])=>`<button class="item farb ${cur===k?'on':''}" data-a="setFarbe" data-k="${k}"><span class="sw" style="background:linear-gradient(90deg,${c1} 50%,${c2})"></span><b style="flex:1;text-align:left">${esc(t)}</b><span class="chk">${cur===k?'✓':''}</span></button>`).join('')}</div>
   <h2>Schrift in der Kopfzeile</h2>
   <button class="item ${rand()?'on':''}" data-a="toggleRand" style="width:100%;text-align:left"><span class="chk">${rand()?'✓':''}</span><span style="flex:1"><b>Schwarzer Schriftrand</b><small>macht die weiße Schrift auf hellen Farben besser lesbar</small></span></button>
   <h2>Spielerzeile im Spielblock</h2>
