@@ -290,3 +290,11 @@ html[data-klein="1"] .dealer .ib-i{width:28px;height:28px;font-size:15px}
 .btn.del{flex:none;width:44px;min-width:44px;padding:0;display:grid;place-items:center;color:var(--red)}
 .btn.del svg{width:22px;height:22px}
 .dbi .grow b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+
+/* Block-Menü: zwei Spalten, Symbole rechts, Hauptmenü abgesetzt */
+.menu .g2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.menu .g2 button{text-align:center}
+.menu button.mi{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.menu button.mi svg{width:22px;height:22px;flex:none;opacity:.75}
+.menu button.weg{margin-top:26px;position:relative}
+.menu button.weg::before{content:'';position:absolute;left:0;right:0;top:-16px;border-top:1px solid var(--line)}
