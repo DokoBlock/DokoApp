@@ -305,3 +305,8 @@ html[data-klein="1"] .dealer .ib-i{width:28px;height:28px;font-size:15px}
 .list.farbl .item{padding:8px 10px;gap:8px;min-width:0}
 .list.farbl .sw{width:40px;height:28px}
 .list.farbl b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Hauptmenü: Admin-Bereich gekennzeichnet, Einträge zu zweit */
+.menu .adm{display:grid;gap:6px;border:2px solid var(--felt);border-radius:14px;padding:22px 8px 8px;position:relative}
+.menu .admk{position:absolute;top:-1px;left:12px;background:var(--felt);color:#fff;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:2px 10px;border-radius:0 0 8px 8px}
+.menu .g2 button.mi,.menu .adm button.mi{text-align:left;font-size:15px;line-height:1.2;padding:8px 10px}
